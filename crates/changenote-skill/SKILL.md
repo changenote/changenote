@@ -41,7 +41,6 @@ The optional `$schema` field in `.changenote/config.json` enables editor validat
 
 Replace `main` with a commit SHA to pin the schema, or use a local schema path.
 Keep an existing schema reference unless a change is in scope.
-Configurations without `$schema` remain supported.
 The CLI accepts `$schema` as metadata; it does not fetch the schema or use it for validation.
 Unknown configuration fields are rejected.
 Run `status` to check the configuration, paths, files, and versions; editor validation does not replace CLI checks.
@@ -193,7 +192,7 @@ For an authorized version operation:
 The first nonempty release with the new CLI removes an existing regular legacy batch file as part of the same recovery transaction.
 Commit that deletion with the other release outputs.
 With no pending notes, no files change, including any legacy batch file.
-It updates configured version files and synchronizes supported existing lockfiles; it does not update internal dependency ranges.
+It synchronizes supported existing lockfiles; it does not update internal dependency ranges.
 Follow the repository's documented package-manager and offline-cache requirements.
 If writes fail, stop and inspect partial changes before retrying; do not automatically discard unrelated work.
 
@@ -372,7 +371,6 @@ For the standalone operations below, use the [lower-level reference](https://git
 | Reuse one trusted CLI across necessary operations in a job | `changenote/action/setup` |
 | Prepare missing project tools and offline caches for those operations | `changenote/action/prepare` |
 
-Root plus these six standalone entry points form the current API.
 The former `/release`, `/select`, and `/preview` paths are removed, not compatibility aliases.
 Standalone operations install the selected CLI by default; `/setup` is optional for same-job reuse, not a mandatory first step.
 Standalone `/manage-pr`, `/inspect`, and `/publish` do not prepare project tools implicitly.
