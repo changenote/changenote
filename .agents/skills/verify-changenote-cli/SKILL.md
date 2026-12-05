@@ -12,9 +12,7 @@ Use `.agents/skills/verify-changenote/SKILL.md` for the separate CI and distribu
 ## Launch
 
 Run from the repository root on Linux with Bash, Git, uv with Python 3.11 or later, stable Rust with edition 2024 support, and util-linux `script`.
-The existing executable tests use subprocesses in disposable directories.
-This helper adds a fresh PTY for each command and keeps proof outside the disposable project.
-There is no server, port, authentication, database, migration, or background process.
+The helper runs each command in a fresh PTY and keeps proof outside the disposable project.
 
 ```bash
 set -euo pipefail
@@ -26,16 +24,9 @@ FIXTURE=$(uv run --no-project python -c \
   "$RUN/run.json")
 ```
 
-The helper runs `cargo build --locked -p changenote`, then initializes an empty project with package `verify-pkg` at `1.2.3`.
-It runs all CLI commands from this checkout through `cargo run --locked --quiet -p changenote -- --root <owned-project>`.
-Ready means initialization succeeded, the build version matches `crates/changenote/Cargo.toml`, and `doctor` reports `passed: true`.
-The project has no pending notes, Git repository, or package-manager lockfiles.
-A failed launch cleans its scratch directory and prints the retained evidence path to stderr.
-Scratch setup is inside the launch error handler.
-Before ownership registration succeeds, cleanup removes only the directory created by that launch.
+A successful launch gives you a ready project with `verify-pkg` at `1.2.3`.
+On failure, inspect the evidence path printed to stderr.
 
-Each launch has a separate temporary data directory and a separate evidence directory.
-Two runs can use different projects at the same time; Cargo can wait for its shared build lock.
 Use one driver per run.
 Do not change source files while another run is collecting proof of that build.
 Never drive the user's repository release state or attach to a shared instance.
@@ -48,9 +39,7 @@ Run this read-only check first when a command gives an unexpected result:
 uv run --script "$CONTROL" doctor "$RUN"
 ```
 
-It checks run ownership, executes `--version` from this source checkout, then runs the CLI's `doctor` against the owned project.
-It compares file hashes before and after both commands, including Git metadata when present.
-Stop on a version mismatch, failed report, or file change.
+Stop if the helper reports a failure.
 An `unknown` Git, cache, or credentials check is not a failure for the plain-text fixture.
 A passing local doctor does not prove registry access, remote permissions, or a successful release.
 
@@ -68,12 +57,8 @@ Use a lowercase kebab-case label that identifies the feature and entry point.
 The helper supplies `--root` and returns the CLI exit code.
 Expected failures need explicit exit-code checks in the journey; do not hide unexpected failures with `|| true`.
 For commands that use stdin, pipe the message and keep `--message-file -` as the final arguments.
-All drives use a new util-linux `script` PTY with input echo disabled.
-The helper saves piped Markdown in `stdin.txt` and redirects the child command from that file.
-Message bytes do not pass through terminal input; CLI output still uses the PTY.
 
 Do not run `version`, `tag`, hidden release options, or the GitHub Release workflow.
-The helper rejects release commands and root overrides.
 These limits also apply to disposable fixtures unless the user separately requests the specific release action.
 The mapped `check` journey makes local commits only in its marked scratch repository.
 It needs an existing Git identity; do not set or change `user.name` or `user.email`.
@@ -81,8 +66,6 @@ It needs an existing Git identity; do not set or change `user.name` or `user.ema
 ## Evidence
 
 Evidence is stored under `.verifications/YYYY_MM_DD_HH_MM_cli-changenote-<unique-suffix>/` at the repository root.
-Use the local launch date and time in 24-hour format.
-The unique suffix keeps runs started in the same minute separate.
 Do not commit these ignored artifacts.
 
 - `run.json`, `source.txt`, and `build.txt` identify the project, source revision, working-tree diff, and build.
@@ -126,25 +109,14 @@ test -d "$RUN/final/files"
 test ! -e "$FIXTURE"
 ```
 
-Cleanup checks the ownership marker, preserves a final file snapshot, and removes only that run's scratch directory.
-It publishes the final snapshot with an atomic directory rename and reuses a completed snapshot on retry.
-After that snapshot is published, the run accepts cleanup retries only.
-The helper rejects further CLI drives; start a new run for more verification.
-Incomplete snapshot attempts remain in separate `.final-*` directories under the evidence path.
-It removes project data before the ownership marker and records the final removal phase before it removes that marker.
-A retry without the marker can remove only the recorded, empty scratch directory.
-A nonempty scratch directory without its matching marker is rejected.
-Cleanup does not remove evidence or Cargo build outputs.
-It is safe to repeat cleanup after a failure.
-No app process stays alive between drives, so there is no process to kill.
+You can retry cleanup after a failure.
+After cleanup, launch a new run for more verification.
 Never kill by process name.
 After cleanup, inspect the saved transcript, command record, snapshots, and `proof.md` to confirm they still exist.
 
 ## Helpers
 
 Always run [control.py](scripts/control.py) with `uv run --script`; do not execute its path directly.
-Its PEP 723 metadata requires Python 3.11 or later and declares no dependencies.
-Its complete interface is `launch`, `doctor RUN`, `drive RUN LABEL COMMAND ARGS...`, and `cleanup RUN`, as shown above.
 Use `uv run --script "$CONTROL" --help` for the command syntax.
 
 Run [the helper regression tests](scripts/test_control.py) after changes to evidence naming, launch, input handling, or cleanup:
@@ -153,13 +125,8 @@ Run [the helper regression tests](scripts/test_control.py) after changes to evid
 uv run --script .agents/skills/verify-changenote-cli/scripts/test_control.py
 ```
 
-The evidence tests check the local date and time prefix, unique lowercase suffixes, private directory permissions, and rejection of old or malformed run names.
-The stdin tests use the real CLI and util-linux `script`; GNU `timeout` prevents an input failure from hanging the suite.
-They check messages without a final newline, lines longer than the terminal limit, Unicode, CRLF, and terminal control bytes.
-The setup and cleanup tests inject filesystem failures to check failed registration, snapshot retries, marker retention, and safe final removal.
-These failure checks do not mock the CLI.
-The CLI, setup, and cleanup tests remove their owned scratch state and retain their proof in the named evidence directories.
-Setup-failure proof is kept under `.verifications/YYYY_MM_DD_HH_MM_launch-failure-<unique-suffix>/YYYY_MM_DD_HH_MM_cli-changenote-<unique-suffix>/`.
+The stdin tests require GNU `timeout` and use the real CLI.
+Find setup-failure proof under `.verifications/*_launch-failure-*/`.
 
 If a prerequisite is missing or the checkout does not build, retain the failed-run evidence and report the blocker instead of claiming verification.
 
