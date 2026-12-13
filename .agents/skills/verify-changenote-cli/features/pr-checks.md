@@ -95,8 +95,5 @@ Preconditions:
 
 ## Gotchas
 
-- Checks exclude uncommitted changes and untracked files; dirty state is a validation error.
-- The base must exist locally with a reachable merge base.
 - Default PR coverage is not per-package proof.
-- Exemptions do not bypass malformed notes, versions, configuration, or Git validation.
 - This single-package seed cannot prove multi-package coverage or fixed-group behavior.

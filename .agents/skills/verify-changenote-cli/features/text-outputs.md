@@ -25,7 +25,6 @@ Preconditions:
 
 - **Embedded skill.** Run `uv run --script "$CONTROL" drive "$RUN" text-skill skill`.
   Require YAML frontmatter and compare the normalized output bytes with `crates/changenote-skill/SKILL.md`.
-  The CLI does not read the new local verification skill.
 - **Completions.** Run all three user entry points.
   Require nonempty shell-specific output that contains `changenote` and known commands such as `status` and `doctor`.
 
@@ -61,8 +60,6 @@ Preconditions:
 
 ## Gotchas
 
-- The PTY merges CLI stdout and stderr, so a failed reader's diagnostic appears in `output.txt`.
-- Terminal newlines are normalized before comparing the embedded Markdown bytes.
+- Look for the failed reader's diagnostic in `output.txt`.
 - This checks script generation, not interactive shell completion installation or behavior.
-- Fish does not complete positional argument values.
 - Do not run `version` to obtain the changelog prerequisite; it requires separate release authorization.

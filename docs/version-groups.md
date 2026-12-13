@@ -1,12 +1,11 @@
 # Version groups and paused packages
 
-Packages release independently by default.
-Use fixed groups to release every member together, linked groups to share a version baseline, or `ignore` to pause pending releases.
-These settings belong in `.changenote/config.json` beside `packages`.
+Use fixed groups to release packages together, linked groups to share a version baseline, or `ignore` to pause pending releases.
+Upgrade CLI and Action pins together before you use these settings.
 
 ## Fixed version groups
 
-Add an optional top-level `fixed` field to the config:
+In `.changenote/config.json`, put `fixed` beside `packages`:
 
 ```json
 {
@@ -18,74 +17,39 @@ Add an optional top-level `fixed` field to the config:
 }
 ```
 
-Each group must resolve to at least two distinct known package names.
-Literal names and case-sensitive name patterns using `*` and `?` are supported, for example `"fixed": [["sdk-*"]]`.
-`*` matches zero or more name characters; `?` matches one. Consecutive stars are equivalent to one star, with no recursive-path meaning.
-Patterns match configured package keys, not directories or manifest names.
-Packages still require explicit declarations; notes and `add --package` still use actual names.
-Reject unmatched patterns, singleton expanded groups, duplicate matches within or across groups, and overlap with linked groups.
-Exclusions, classes, braces, path separators, escapes, extglobs, and regular expressions are not supported.
-This subset is not picomatch compatibility.
-Resolved members are sorted.
-Adding a configured package that matches a pattern changes future group membership; historical releases use historical configuration.
-Absent `fixed` and `fixed: []` mean independent versions.
-The existing Rust `Config` struct remains a package view: `load_config()` validates fixed settings, but serializing its return value does not preserve them.
-Do not use that view to round-trip a config with fixed settings.
+Choose at least two packages per group and keep groups separate.
+For a family of packages, use a name pattern such as `"fixed": [["sdk-*"]]`.
+Do not assume that picomatch patterns work here.
+Review the matches when you add a package: the new package can join future releases.
+Use actual package names in change notes.
 
-When any member has a pending note, the planner takes the highest current version in the group, applies the highest requested member bump once, and releases every member at that version.
-Each result keeps its actual `old_version`.
-For example, members at `1.0.0` and `2.4.9` with a patch note release together at `2.4.10`.
-The change for a lower-version member can therefore exceed the requested bump.
-A group without pending notes does not synchronize differing versions.
-
-Direct summaries, their bumps, and their paths stay with the named package.
-A propagated member has empty `notes` and direct `note_paths`.
-Detailed status adds `fixed_group` with sorted `members`, `base_version`, and filename-ordered `source_note_paths` for all notes that activate the group.
-Those sources are not direct package notes.
-Rust callers can use `status_with_note_paths()` without changing the existing `status()` API or public struct layouts.
-
-All member version files and tags are release outputs.
-Changelogs are also outputs unless explicitly disabled.
-A member without direct notes gets the text “Released with its fixed version group; no direct changes.” in its changelog, Release PR, and GitHub Release.
-Dependency ranges remain unchanged; supported existing lockfiles are synchronized.
-Upgrade CLI and Actions together before using fixed config; older CLIs reject it.
+Check the effect on packages that start at a lower version.
+For example, if the two members start at `1.0.0` and `2.4.9`, a patch note for
+either member brings both to `2.4.10`.
+Review the version files and tags for every member, including those without direct notes.
 
 ## Linked version groups
 
-Optional `linked` groups use explicit configured package names, for example `"linked": [["pkg-a", "pkg-b"]]`.
-Each group needs at least two distinct known names. Groups cannot overlap each other or fixed groups. Globs and null values are rejected.
-Omission and `[]` retain independent versions.
+To share a baseline without releasing every member, replace the `fixed` entry
+in the example with `"linked": [["pkg-a", "pkg-b"]]`. Use explicit package names.
 
-Active members use the highest original current version in the complete group plus the highest requested active-member bump, applied once.
-Only members with release causes change. An inactive high-version member supplies a baseline but does not release.
-For A at 1.0.0 and B at 1.2.0, a patch note for A releases A at 1.2.1; B remains at 1.2.0.
-If A has a patch note and B a minor note, both release at 1.3.0.
-Actual old versions, direct summaries, note bumps, and note paths stay with each package.
-Linked membership does not provide direct PR coverage.
+For example, suppose `pkg-a` is at `1.0.0` and `pkg-b` is at `1.2.0`.
+With a patch note for `pkg-a` alone, expect `pkg-a` to reach `1.2.1` and
+`pkg-b` to stay at `1.2.0`.
 
-`status --include-note-paths` adds `linked_group` with sorted complete members, the original `base_version`, and filename-ordered `source_note_paths`.
-Source paths explain the group baseline; they are not additional direct notes.
-Rust callers can use `status_with_group_causes()` and `GroupedRelease`.
-Existing public result layouts and API signatures remain supported; older detailed views omit linked causes.
-Default status JSON is unchanged.
-Upgrade CLI and Action pins together. Dependency propagation is not implemented.
+For either group type, run `changenote status --include-note-paths` to check
+which notes affected the group. Distinguish the group's `source_note_paths`
+from each package's direct `note_paths` when you review coverage.
 
 ## Pause package releases
 
-Use optional `"ignore": ["pkg-a"]` to pause configured packages without losing pending notes.
-Only explicit known names are accepted; reject duplicate names, globs, invalid types, and null. Omission and `[]` change nothing.
-Paused-only notes remain unchanged. A note cannot mix paused and active packages; `add` and planning reject that combination.
-Pause every member of a fixed group or none.
-A paused linked member stays unchanged but still supplies its original version to the group baseline.
+Use `"ignore": ["pkg-a"]` to pause a package without losing pending notes.
+Keep notes for paused packages separate from notes for active packages.
 
-All configuration, notes, and current versions remain validated. PR checks still require direct notes for paused packages.
-A plan with only paused notes changes no files, including any legacy batch file.
-An active release consumes only its selected notes and updates only its selected outputs.
-A shared lockfile can change for another active package.
-Ignore affects pending planning only; it never suppresses publication of an already saved historical batch.
-There is no dependency graph, so this setting cannot verify whether an active package depends on a paused package.
-Review that relationship separately.
-Upgrade CLI and Action pins together before using ignore.
+- Pause every member of a fixed group or none.
+- For a linked group, check the baseline even if the highest-version member is paused.
+- Review dependencies on paused packages and check shared lockfiles for changes.
+- Do not use `ignore` to stop publication of an already committed release.
 
 For note format and multi-package assignments, see [Change notes and changelogs](notes.md).
 For PR comparison settings, see [Check PR notes](checks.md).

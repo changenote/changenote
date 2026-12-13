@@ -29,7 +29,6 @@ changenote init \
   --version 0.0.0
 ```
 
-This creates `.changenote/config.json` and `VERSION`.
 For existing version files or multiple packages, see [Configuration](configuration.md).
 The remaining steps use the plain-text `VERSION` example.
 
@@ -40,16 +39,6 @@ changenote add hello-world \
   --package pkg-a \
   --bump minor \
   --message "Initial release"
-```
-
-This creates `.changenote/hello-world.md`:
-
-```markdown
----
-pkg-a: minor
----
-
-Initial release
 ```
 
 Commit the configuration, version file, and note with your change.
@@ -64,10 +53,7 @@ See [Change Notes](notes.md) for note format, bump selection, and changelog sect
 changenote status
 ```
 
-`status` prints JSON without changing files.
-The plan applies the highest requested bump once for each package.
-For this example, the minor note changes `pkg-a` from `0.0.0` to `0.1.0`.
-Multiple patch notes produce one patch bump, not multiple bumps.
+Before you continue, check the package and version in the plan.
 
 ## 5. Apply the approved release
 
@@ -79,8 +65,6 @@ changenote version
 git diff
 ```
 
-`version` updates version files and supported existing lockfiles, adds changelog entries, and removes consumed notes.
-No release state file is created.
 Review the changes before you commit them.
 
 For the plain-text `VERSION` example, commit the release outputs, then create the local tag:
@@ -93,10 +77,6 @@ git commit \
   -m "chore(release): version packages"
 changenote tag
 ```
-
-The tag is `v0.1.0`.
-`tag` requires a clean working tree.
-It does not push tags or publish artifacts.
 
 ## Start with an AI agent
 
@@ -111,8 +91,7 @@ See [Use with AI agents](agents.md) to print it, give an agent a bounded task, a
 | Record changes for a release | [Change notes](notes.md) |
 | Review outputs or recover from a failed write | [Release behavior](releases.md) |
 | Require notes in contributor PRs | [PR note checks](checks.md) |
-| Find command options or shell completion | [CLI commands](commands.md) |
+| Find command examples or shell completion | [CLI commands](commands.md) |
 | Automate release PRs and publication | [GitHub Actions](https://github.com/changenote/action/blob/main/docs/github-actions.md) |
 
 For platform setup, see [Android](android.md), [Go](go.md), [Lean 4](lean.md), or [Swift and Apple apps](swift.md).
-The Action and its guides are maintained in the separate `changenote/action` repository.

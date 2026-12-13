@@ -2,7 +2,6 @@
 
 Use changenote for release versions, change notes, changelogs, and Git tags.
 Use the app's build and distribution tools for Apple build numbers, signing, archives, and uploads.
-No Swift or Xcode executable is required to read or update an xcconfig version file.
 
 ## Select an app version source
 
@@ -34,36 +33,20 @@ Configure a root package in `.changenote/config.json`:
 }
 ```
 
-This configuration keeps `CHANGELOG.md` in the repository root.
-The literal tag prefix keeps `v1.2.4` tags if more packages are added later.
+Use this layout to keep `CHANGELOG.md` in the repository root and the `v` tag prefix when you add packages.
 For an app and extensions that share one release version, use one package and a shared version file.
 
-To adopt an existing file without an existing changenote configuration, you can instead use `changenote init --name app --version-file Configuration/Version.xcconfig`.
-`init` preserves the source and uses `Configuration` as the package directory, so the package changelog is also in that directory.
-Use the root package configuration above if that location is not suitable.
+To keep the changelog in `Configuration` instead, adopt the existing file in a project without a changenote configuration:
+
+```sh
+changenote init --name app --version-file Configuration/Version.xcconfig
+```
 
 ### Supported xcconfig syntax
 
-The `.xcconfig` extension selects this format for both `version_file` and `version_outputs`.
-Use exactly one `MARKETING_VERSION` assignment with an unquoted stable SemVer value.
-Spaces, tabs, LF, CRLF, and `//` comments are supported.
-The file must be UTF-8 without a byte order mark (BOM).
-A final newline is optional.
-Only the version token is replaced; all other bytes remain unchanged.
-Other settings, including `CURRENT_PROJECT_VERSION`, are not evaluated or changed.
+Use one literal `MARKETING_VERSION` assignment as shown above.
+Keep includes and conditional settings in a separate file.
 
-These forms are rejected before release writes or `init` configuration creation:
-
-- Missing or repeated `MARKETING_VERSION` assignments, even when repeated values match.
-- Conditional marketing versions, such as `MARKETING_VERSION[sdk=iphoneos*]`.
-- References such as `$(APP_VERSION)` or `$(inherited)`, quoted versions, and assignment operators other than `=`.
-- Versions with fewer than three components, prerelease suffixes, or build metadata.
-- Includes, other `#` directives, and line continuations anywhere in the configured version file.
-- Block-comment delimiters outside `//` comments, and CR characters that are not part of CRLF line endings.
-- A BOM, other whitespace characters, or other control characters that could hide a setting or directive.
-
-Keep this version file separate from configuration files that need includes or other unsupported syntax.
-A different, unconfigured xcconfig file can include it.
 If an existing plain-text SemVer source has an `.xcconfig` extension, rename it to `VERSION` and update its configured path.
 Alternatively, replace its content with the literal assignment shown above before upgrading.
 
@@ -92,7 +75,6 @@ For a manually maintained `Info.plist`, use these entries inside its dictionary:
 ```
 
 Xcode can derive these keys from the build settings when `GENERATE_INFOPLIST_FILE` is enabled.
-changenote does not edit plist or pbxproj files and cannot prove that the app uses the configured version.
 
 ### XcodeGen and other generators
 
@@ -110,8 +92,7 @@ Regenerate the project once and commit the version file, configuration mapping, 
 For other generators, make the same change in the generator's source, not only in its output.
 
 If generated project files remain tracked, later marketing-version bumps must not require changes to those files.
-A custom generator step that changes them in a release commit is not automatically supported by publication replay.
-The existing Actions stage configured version files and compare the complete generated release tree.
+Publication replay compares the complete release tree, so a custom generator step can prevent publication.
 
 ### Keep an existing VERSION source
 
@@ -130,8 +111,7 @@ If the repository already uses a plain-text `VERSION`, retain it as the primary 
 }
 ```
 
-Both files must exist and contain the same stable version before planning or writing.
-A release updates both, but produces one changelog, release-plan entry, and tag.
+Start with the same version in both files.
 Do not run a second bump script after changenote: use one release-version calculation.
 
 ## Build numbers and distribution
@@ -148,8 +128,7 @@ Keep the app and extension versions consistent.
 If Xcode's Manage version and build number option is disabled, the upload process must supply a valid new build number itself.
 Inspect the final archive and exported bundle metadata before upload, even when Xcode manages these values.
 
-The current changenote Actions require Linux.
-Run Xcode validation and app distribution in separate macOS jobs.
+Run the changenote Actions on Linux and use separate macOS jobs for Xcode validation and app distribution.
 Use the same verified release commit in every job; see the [external CI guide](https://github.com/changenote/action/blob/main/docs/github-actions.md#external-ci-and-artifacts).
 GitHub tag or Release creation does not establish App Store or TestFlight delivery.
 
@@ -169,7 +148,6 @@ For a Swift Package Manager library, use a plain-text `VERSION` source and a ful
 }
 ```
 
-For example, `VERSION` containing `1.2.3` and one patch note produce tag `1.2.4`.
 `Package.swift` does not store the package's own release version.
 Its `swift-tools-version` directive is a toolchain requirement, not a release version.
 Do not configure `Package.swift` or `Package.resolved` as version files.
@@ -178,7 +156,6 @@ Swift Package Manager source releases require the package manifest at the reposi
 ## Recovery and verification limits
 
 Upgrade CLI and Action pins together before adopting xcconfig files.
-Older CLIs cannot read these version assignments.
 Use matching older tooling to replay releases that used the old plain-text `.xcconfig` format.
 Complete unpublished releases in that format before upgrading; do not convert their committed release batches.
 Before the first release, verify the resolved Xcode settings and confirm that a generated project stays unchanged when only the version file changes.
@@ -186,9 +163,7 @@ If adoption is stopped before release, restore the previous project configuratio
 Do not edit committed release batches or move published tags.
 For a failed release write, inspect the configured outputs and follow [release-write recovery](https://github.com/changenote/changenote/blob/main/docs/releases.md#release-write-recovery) before retrying.
 
-The tests cover isolated version files, configuration examples, and local Action staging and publication replay.
-They do not verify consumer app integrations, signed archives, signing permissions, or App Store delivery.
-Those checks remain the consumer project's responsibility before distribution.
+Before distribution, verify the app integration, signed archives, signing permissions, and App Store delivery in your project.
 
 ## References
 
