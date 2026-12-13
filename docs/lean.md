@@ -1,13 +1,11 @@
 # Release Lean 4 packages
 
 Use `lakefile.toml` or a separate plain-text `VERSION` file as the package
-release version source. changenote does not need Lean, Lake, or network access
-to update these files.
+release version source.
 
 ## Use a TOML Lake configuration
 
-An existing `lakefile.toml` must contain an explicit top-level stable SemVer
-version without a leading `v`:
+Set the top-level `version` explicitly, even if you use Lake's default of `0.0.0`:
 
 ```toml
 name = "my_package"
@@ -24,26 +22,6 @@ From the consumer repository root, adopt this file:
 changenote init --name my-package --version-file lakefile.toml
 ```
 
-This creates `.changenote/config.json` without changing `lakefile.toml`.
-The resulting package configuration is:
-
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/changenote/changenote/main/schema.json",
-  "packages": {
-    "my-package": {
-      "path": ".",
-      "version_file": "lakefile.toml"
-    }
-  }
-}
-```
-
-changenote updates only the top-level version field. TOML comments, unrelated
-fields, and dependency requirements in `[[require]]` remain unchanged.
-A missing version is an error, even though Lake defaults to `0.0.0`.
-Prereleases and build metadata are not supported.
-
 For a nested package, use
 `changenote init --name my-package --version-file packages/my-package/lakefile.toml`.
 For an existing monorepo configuration, add the package with its
@@ -53,21 +31,19 @@ A `lakefile.toml` can also be an
 
 ## Use a Lean Lake configuration
 
-changenote does not parse or execute `lakefile.lean`. For a package with no
-explicit package-version field, create a separate release version source:
+For a package with a `lakefile.lean` but no explicit package version,
+create a separate release version source:
 
 ```sh
 changenote init --name my-package --version 1.2.3
 ```
 
-This creates `VERSION` and `.changenote/config.json`; it leaves
-`lakefile.lean` unchanged. If `VERSION` already exists, adopt it with
+If `VERSION` already exists, adopt it with
 `changenote init --name my-package --version-file VERSION` instead.
 
 Do not configure `lakefile.lean` as a version file or additional output.
 If it contains an explicit package version, keep it consistent separately or
-use a TOML configuration for automatic updates. changenote does not synchronize
-Lean expressions with `VERSION`.
+use a TOML configuration for automatic updates.
 
 ## Review package versions and tags
 
@@ -79,18 +55,14 @@ changenote add fix-proof --package my-package --bump patch \
 changenote status
 ```
 
-For the single package above, the plan shows version `1.2.4` and tag
-`v1.2.4`. Commit the note with the change.
+Commit the note with the change.
 After release approval, follow the
 [release procedure](releases.md) to apply versions and create local tags.
 
 Lake's default `versionTags` selects tags that start with `v` followed by
-a digit. The single-package default matches this convention.
-With two or more configured packages, changenote defaults to
-`changenote/<package>@v<version>`. Select explicit
+a digit, as in `v1.2.4`. For a monorepo, choose explicit
 [tag prefixes](configuration.md#additional-version-files-and-tag-prefixes)
-and matching Lake `versionTags` when needed. changenote does not update or
-validate Lake tag patterns or publish packages to Reservoir.
+and matching Lake `versionTags` when needed.
 
 ## Keep toolchains and dependencies separate
 
@@ -99,15 +71,11 @@ validate Lake tag patterns or publish packages to Reservoir.
 - `lake-manifest.json` records dependency resolutions. Its top-level
   `version` is the manifest format version, not the package version.
   Do not configure it as a version file.
-- A package-version update leaves both files unchanged. changenote does not
-  run `lake update`, fetch dependencies, or build Lean code.
 - Run the project's Lean tests separately with its selected toolchain.
 - Use a compatible CLI version for both release generation and replay.
-  Older CLIs do not recognize `lakefile.toml` as a manifest.
 
 The local integration test was verified with Lean 4.35.0 and its bundled Lake.
-It checks that Lake accepts the updated package version, not Reservoir
-indexing, remote publication, or hosted GitHub Actions.
+Verify Reservoir indexing, remote publication, and hosted GitHub Actions separately.
 
 References:
 

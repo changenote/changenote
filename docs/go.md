@@ -1,8 +1,8 @@
 # Release Go modules
 
-Use a plain-text `VERSION` file as the release version source. Go modules already work with changenote; no Go executable or new configuration field is required.
+Use a plain-text `VERSION` file as the release version source.
 
-`go.mod` does not contain the module's release version. Its `go` directive selects a Go language version. Do not configure `go.mod` as a version file. changenote does not read module directives, infer module paths, or check that a tag matches a Go module path.
+`go.mod` does not contain the module's release version. Its `go` directive selects a Go language version. Do not configure `go.mod` as a version file.
 
 ## Select the tag prefix
 
@@ -21,7 +21,7 @@ The following matrix uses a repository at `example.com/repo`. Each row is a sepa
 
 Each `VERSION` file is in the configured package directory beside `go.mod`. A physical major-version directory does not add another component to the tag prefix: use `sdk/v2.2.1`, not `sdk/v2/v2.2.1`.
 
-Set `tag_prefix` explicitly, including `v` for a root module. Otherwise, adding a second package changes the default tags to `changenote/<package>@v<version>`, which is not the Go module tag convention.
+Set `tag_prefix` explicitly, including `v` for a root module, to keep Go-compatible tags when you add packages.
 
 Sources, checked on 2026-10-24:
 
@@ -64,7 +64,7 @@ Create `.changenote/config.json`:
 
 For a root module only, omit `sdk`. For a nested module only, omit `pkg`. Keep the explicit tag prefixes in either case.
 
-To adopt one existing `VERSION` file in a repository without a configuration, run `changenote init --name pkg --version-file VERSION`, or `changenote init --name sdk --version-file sdk/v2/VERSION`. Then set the matching `tag_prefix` in the generated configuration. `init` preserves the existing version file; it does not discover other modules.
+To adopt one existing `VERSION` file in a repository without a configuration, run `changenote init --name pkg --version-file VERSION`, or `changenote init --name sdk --version-file sdk/v2/VERSION`. Then set the matching `tag_prefix` in the generated configuration.
 
 ## Prepare and review a release
 
@@ -75,9 +75,9 @@ changenote add fix-api --patch pkg --patch sdk --message "Fix API error handling
 changenote status
 ```
 
-The plan must show `pkg` at `1.2.1` with tag `v1.2.1`, and `sdk` at `2.2.1` with tag `sdk/v2.2.1`. For a single module, name only that package in `add`.
+Check for the Go tags `v1.2.1` and `sdk/v2.2.1` in the plan. For a single module, name only that package in `add`.
 
-Check module paths, imports, and tag prefixes before applying the plan. Run the Go tests appropriate for each module separately from changenote. For a v2+ migration, update the module directive and affected imports yourself, and review downstream callers. A major bump alone does not perform this migration or validate Go compatibility.
+Check module paths, imports, and tag prefixes before applying the plan. Run the Go tests for each module separately. For a v2+ migration, update the module directive and affected imports yourself, and review downstream callers.
 
 Commit the change note with its implementation before release approval. The commands below assume that `.changenote/fix-api.md` is tracked and the working tree is clean.
 
@@ -89,7 +89,7 @@ git diff -- .changenote VERSION CHANGELOG.md sdk/v2/VERSION sdk/v2/CHANGELOG.md
 git status --short
 ```
 
-Review both version files, both changelogs, and the deleted note. `go.mod`, `go.sum`, `go.work`, source files, and dependency requirements must remain unchanged by changenote. It does not run `go mod tidy`, install dependencies, or download modules.
+Review both version files, both changelogs, and the deleted note. Keep module and dependency changes out of the release commit.
 
 Stage the release outputs, the consumed note, and any tracked legacy batch deletion, then commit:
 
@@ -100,10 +100,9 @@ git commit -m "chore(release): version Go modules"
 changenote tag
 ```
 
-With a clean working tree, `tag` creates local annotated tags `v1.2.1` and `sdk/v2.2.1`. It does not push. Push only after separate publication approval and repository review. Never move an existing published tag; correct release errors with a new version. Do not edit committed release outputs.
+Push only after separate publication approval and repository review. Never move an existing published tag; correct release errors with a new version. Do not edit committed release outputs.
 
 ## Actions and limits
 
-The existing Release PR, preview, and publication Actions use these configured version files and literal tag prefixes. Use compatible CLI and Action pins, and follow the permissions and clean-checkout rules in the [GitHub Actions guide](https://github.com/changenote/action/blob/main/docs/github-actions-reference.md#requirements). No Go-specific Action setting is required.
-
-Release PR staging includes configured version files, package changelogs and consumed notes, plus any legacy batch deletion. Publication reconstructs the complete release tree. It does not publish to a Go proxy or update internal dependency requirements. Local fixtures verify staging and reconstruction with local Git repositories and a GitHub mock; they do not verify hosted permissions, remote module fetching, or proxy indexing.
+Use compatible CLI and Action pins, and follow the permissions and clean-checkout rules in the [GitHub Actions guide](https://github.com/changenote/action/blob/main/docs/github-actions-reference.md#requirements).
+Verify hosted permissions, remote module fetching, and proxy indexing separately.

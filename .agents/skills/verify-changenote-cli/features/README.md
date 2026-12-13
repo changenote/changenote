@@ -7,18 +7,15 @@ Use the parent skill's launch block to set `CONTROL`, `RUN`, and `FIXTURE`.
 ## Baseline preconditions
 
 - Use a fresh helper-owned project for each feature.
-- Package `verify-pkg` starts at `1.2.3` in a plain-text `VERSION` file.
-- There are no notes, changelog, Git history, lockfiles, or external credentials.
-- Launch already proves plain-text initialization from an empty directory.
+- Keep the baseline free of external credentials.
 - Run `uv run --script "$CONTROL" doctor "$RUN"` before a journey when readiness is unclear.
 - Only the PR-check journey requires Git commits and a preconfigured Git identity.
 
 ## Driving conventions
 
-- Use the helper for each CLI action so its command, PTY output, exit code, and files are saved.
+- Use the helper for each CLI action to preserve the evidence.
 - File setup and Git commands in a journey run only under `$FIXTURE`.
   - Record these setup actions and their results in `$RUN/proof.md`.
-- The helper automatically rejects file changes from read-only CLI commands.
 - Compare command output with the stored files; a printed path alone is not proof.
 - An expected failure passes only when its documented exit code and state checks match.
 - Report a missing precondition as a failed or blocked journey, with the exact reason.

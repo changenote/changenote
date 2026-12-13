@@ -10,10 +10,6 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then prin
 uvx changenote skill
 ```
 
-The command prints the complete `SKILL.md`, including its YAML frontmatter.
-It needs no project configuration and does not change files.
-The skill is bundled with the CLI version used to run the command; it is not downloaded from GitHub.
-
 ## Give the agent a task
 
 Ask your agent to read the output and use it for your task, for example:
@@ -29,7 +25,6 @@ Do not apply versions, create tags, or publish.
 ## Keep a saved skill current
 
 For repeated use, save the output as `SKILL.md` in a skill directory supported by your agent.
-The command only prints the skill; it does not install it for your agent.
 Update saved copies after a CLI upgrade.
 See the [skill source](https://github.com/changenote/changenote/blob/main/crates/changenote-skill/SKILL.md) for its full workflow and safety rules.
 
@@ -37,4 +32,4 @@ See the [skill source](https://github.com/changenote/changenote/blob/main/crates
 
 - [Quickstart](index.md): follow the same workflow with CLI commands.
 - [Change notes](notes.md): decide whether a note is needed and write its summary.
-- [CLI commands](commands.md): find command options and file effects.
+- [CLI commands](commands.md): find command examples and shell setup instructions.

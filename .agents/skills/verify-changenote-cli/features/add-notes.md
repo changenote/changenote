@@ -80,11 +80,7 @@ Preconditions:
 
 ## Gotchas
 
-- `--package/--bump` cannot be combined with `--major/--minor/--patch`.
-- `--message` and `--message-file` are mutually exclusive.
-- Message-file paths are relative to the process working directory, not `--root`; use the absolute fixture path above.
-- Keep `--message-file -` last for the helper's stdin capture.
-- Piped messages need no final newline.
-  - The helper saves the exact input bytes and redirects the child from that file to avoid terminal input limits.
-- Automatic names are random, not chronological; use the printed path and saved inventory.
+- Use the absolute fixture path for `--message-file`.
+- Keep `--message-file -` last so the helper can capture stdin without terminal input limits.
+- Use the printed path and saved inventory to identify generated notes.
 - The collision must preserve the original bytes; a nonzero exit alone is not enough.

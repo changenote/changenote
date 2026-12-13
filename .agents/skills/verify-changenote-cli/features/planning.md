@@ -61,8 +61,5 @@ Preconditions:
 
 ## Gotchas
 
-- The JSON field for the target is `version`, not `new_version`.
-- Default output does not include the optional note-detail fields.
-- Notes are sorted by filename, not by creation time.
-- A pending plan is not an applied release; do not run `version` to finish this journey.
+- Do not run `version` to finish this journey.
 - Inventory equality proves local file and ref preservation, not absence of network traffic.

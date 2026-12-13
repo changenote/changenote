@@ -11,7 +11,6 @@ A user checks local release prerequisites and gets a structured explanation of i
 ## How to get to it (user POV)
 
 - Run `changenote doctor` from the project root or supply the global `--root` option.
-- The verification helper always supplies its owned project root.
 
 ## Driving it with control.py
 
@@ -48,8 +47,6 @@ Preconditions:
 
 ## Gotchas
 
-- `unknown` is not the same as `fail`.
-- Local Git, cache, and credential readiness can be unknown for this seed.
 - This journey has no Git repository and does not verify preservation of existing Git refs.
   - That coverage needs a separate Git-backed success-and-failure case before it can be claimed.
 - A successful local doctor does not prove a package-manager cache, hosted permissions, or registry credentials.
