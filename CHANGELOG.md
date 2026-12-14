@@ -1,3 +1,13 @@
+## 0.16.0
+
+### Minor Changes
+
+- Sources: [00d9324d9fdb](https://github.com/changenote/changenote/commit/00d9324d9fdbb616001e9608df52ec8624342dea)
+  
+  Use `changelog.generator` to add GitHub PR and contributor links or to generate version text with a trusted script.
+  Native output remains the default.
+  The bundled skill now checks script permission and explains which changelog edits reviewers can make.
+
 ## 0.15.0
 
 ### Minor Changes
