@@ -27,7 +27,28 @@ In an existing changelog, keep the title and introduction before the first relea
 
 You can configure [note types and changelog sections](changelogs.md#note-types-and-changelog-sections) or [output controls and templates](changelogs.md#changelog-output-controls-and-native-templates).
 Keep changelog output enabled for built-in GitHub Release publication.
-If you enable [commit source links](changelogs.md#automatic-commit-source-links), provide complete note history for release generation and replay.
+If you set [source_repository](changelogs.md#automatic-commit-source-links), provide complete note history for release generation and replay.
+
+## Release PR review
+
+Check the actual `CHANGELOG.md` diff for each package. The Action uses the generated version bodies in the Release PR, subject to the PR length limit.
+Review the summaries, migration steps, and credits against the original changes.
+
+The Action uses the configuration from the release commit's first parent and the notes consumed by the release.
+The [generator](changelogs.md#choose-a-generator) determines what you can edit before merge:
+
+1. Native: do not edit the output. The Action rebuilds the changelog and compares it byte for byte.
+2. GitHub or custom script: you can edit only the new version body in each changelog.
+    - Keep the body nonempty. Preserve the exact version heading, insertion point, separators, introduction, and older releases.
+    - Do not add or hide release headings. Check that each version can still be read separately.
+    - Publication checks the structure, not whether the text matches the notes or the credits are correct. Reviewers must verify both.
+
+The Action still compares the complete Git tree, including version files, lockfiles, configuration, and retained notes.
+It reads the merged release body with `release-notes`. Inspection, publication, and publication retries do not repeat the credit lookup or run the generator script.
+
+Before merge, fix generator settings on the base branch and regenerate the PR if necessary.
+After merge, use compatible tools to retry the same release commit. Do not rewrite the release.
+Changing the generator affects future releases only.
 
 ## Read a release entry
 

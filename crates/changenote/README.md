@@ -92,6 +92,8 @@ git commit -m "chore(release): version packages"
 changenote tag
 ```
 
+By default, changenote formats the notes locally.
+To add GitHub credits or use a trusted script, choose a [changelog generator](https://github.com/changenote/changenote/blob/main/docs/changelogs.md#choose-a-generator).
 See [release behavior and recovery](https://github.com/changenote/changenote/blob/main/docs/releases.md) before automating releases.
 
 ## Commands

@@ -169,8 +169,9 @@ Give the path relative to the current directory, not `--root`.
 ## Automatic commit source links
 
 If `changelog.source_repository` is set, commit the notes and provide complete local history before versioning.
-The automatic links identify changes to the note, not necessarily the complete implementation.
-Keep verified implementation PR links in the note when useful.
+The native generator adds commit links. The [GitHub generator](https://github.com/changenote/changenote/blob/main/docs/changelogs.md#github-credits) adds confirmed PR and contributor links instead.
+Both identify changes to the note, not necessarily the complete implementation.
+Keep verified implementation PR links when useful. Changenote does not remove duplicate manual credits.
 See [Automatic commit source links](https://github.com/changenote/changenote/blob/main/docs/changelogs.md#automatic-commit-source-links) for configuration and replay requirements.
 
 ## Note types and changelog sections

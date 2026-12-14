@@ -24,10 +24,9 @@ class PackageCrate(unittest.TestCase):
             self.assertFalse(crate.is_relative_to(ROOT))
             for source in (ROOT / "crates/changenote-core/src").iterdir():
                 self.assertEqual(source.read_bytes(), (crate / "src" / source.name).read_bytes())
-            self.assertEqual(
-                (ROOT / "crates/changenote-cli/src/lib.rs").read_bytes(),
-                (crate / "src/cli.rs").read_bytes(),
-            )
+            for source in (ROOT / "crates/changenote-cli/src").glob("*.rs"):
+                name = "cli.rs" if source.name == "lib.rs" else source.name
+                self.assertEqual(source.read_bytes(), (crate / "src" / name).read_bytes())
             self.assertEqual(
                 (ROOT / "crates/changenote-skill/src/lib.rs").read_bytes(),
                 (crate / "src/skill.rs").read_bytes(),

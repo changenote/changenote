@@ -6,7 +6,148 @@ For insertion and extraction rules, see [Release behavior](releases.md#changelog
 
 ## Default output
 
-For an example of grouping notes by their own bumps, see the [combined changelog](notes.md#combined-changelog-example).
+Omit `changelog.generator` or set it to `"native"` to group notes by their own bumps without a network lookup or script.
+See the [combined changelog](notes.md#combined-changelog-example) for an example.
+
+## Choose a generator
+
+A generator supplies the Markdown body for each new version.
+Changenote controls the version, heading, insertion point, and file writes.
+Choose one generator for the project:
+
+1. `"native"` (default): use built-in sections, templates, and optional [commit links](#automatic-commit-source-links).
+2. `"github"`: use the same sections and templates, but add [GitHub credits](#github-credits) instead of commit links.
+3. A command array: use a [custom script](#custom-script) to group, sort, or format the raw notes.
+
+Only `version` generates bodies. It skips generation when output is disabled or no packages need a release.
+`status --include-note-sections` always shows the native preview offline.
+The default JSON from `status` and `version` contains the same original summaries, not generated bodies.
+
+Before using a new generator with GitHub Actions, pin a compatible Action SHA and the same exact CLI version in all release jobs.
+See [Release PR review](releases.md#release-pr-review) for the checks that change with the generator.
+
+### GitHub credits
+
+Add this setting to the existing configuration:
+
+```json
+{
+  "changelog": {
+    "generator": "github",
+    "source_repository": "https://github.com/owner/repo"
+  }
+}
+```
+
+Set `source_repository` to the repository that contains the [note history](#automatic-commit-source-links).
+In GitHub Actions, it must match `GITHUB_REPOSITORY`.
+Install GitHub CLI (`gh`) and set `GH_TOKEN` or `GITHUB_TOKEN` with read access to that repository and its PRs.
+Changenote uses `gh api graphql` on GitHub.com.
+It uses the repository's default branch unless you pass `version --github-base <branch>`.
+The Action supplies its selected base branch. The local `check` comparison ref does not select this branch.
+
+For each commit that changed a note, Changenote looks for a single merged PR in that repository with the selected base branch.
+It links GitHub accounts for authors and co-authors of non-merge commits in the PR.
+It excludes unlinked identities, reviewers who did not author commits, `[bot]` accounts, `Copilot`, and `claude`.
+
+For each note, PRs with the same authors share one credit. For example, the links can read:
+
+> Add JSON output. (#101, #102 by @alice; #103 by @bob & @carol)
+
+A confirmed PR without known authors appears as `(#101)`.
+If no PR is confirmed, the note gets no automatic credit or fallback commit link.
+If `gh` or a token is missing, or a lookup fails, Changenote warns and omits unavailable details.
+The lookup stops after 60 seconds or 64 requests. Each request has a 10-second timeout and a 2 MiB response limit.
+Changenote reads up to 20 pages per connection. It omits a PR if it cannot complete the search for that commit.
+Check the credits before merge.
+Missing local Git history still stops versioning.
+Changenote keeps manual credits even if they duplicate or contradict automatic ones.
+
+### Custom script
+
+Set `generator` to a nonempty array of strings. The first string names the executable. The rest are arguments.
+
+```json
+{
+  "changelog": {
+    "generator": ["node", "./scripts/changelog.mjs"]
+  }
+}
+```
+
+Configuration alone does not authorize execution. Review the command and supply the runtime and dependencies.
+
+1. Locally, use `changenote version --allow-changelog-script` for an approved release.
+2. In a trusted base-branch workflow, set `allow-changelog-script: 'true'` on the root Action or `/manage-pr`.
+    - Never enable it on contributor PRs. The post-merge hooks `publish-script` and `release-script` do not generate changelogs.
+
+Changenote runs the command directly, once for the whole batch, from the project root.
+It clears the environment and passes only `PATH`, `TMPDIR`, `TEMP`, `TMP`, and `SystemRoot` when set.
+It does not pass token variables or look up GitHub credits.
+This is **not a sandbox**. Treat notes as data, not code. Do not modify files or Git state.
+Changenote cannot undo script side effects.
+
+#### Script input and output
+
+Read one UTF-8 JSON object from stdin:
+
+```json
+{
+  "schema_version": 1,
+  "repository": null,
+  "releases": [{
+    "package": "my-cli",
+    "old_version": "1.2.0",
+    "version": "1.3.0",
+    "bump": "minor",
+    "notes": [{
+      "path": ".changenote/add-json.md",
+      "bump": "minor",
+      "type": "feat",
+      "summary": "Add JSON output.",
+      "commits": []
+    }]
+  }]
+}
+```
+
+- `repository` is `source_repository` or `null`. Each note's `commits` contains full source commit SHAs or is empty without source tracking.
+- Each direct note has its own bump and a type or `null`. Use UTF-8 note paths. Paths distinguish identical summaries.
+- A package released only because of a fixed group has an empty `notes` array.
+- Changenote still validates note types. It does not apply `sections` or `note_template` to the script's output.
+
+Write one UTF-8 JSON object to stdout. Send diagnostics only to stderr.
+
+```json
+{
+  "releases": [{
+    "package": "my-cli",
+    "body": "### Changes\n\nAdd JSON output."
+  }]
+}
+```
+
+Return exactly one nonempty Markdown body per input package. Do not add fields.
+Do not include the outer version heading, add another release heading, or leave a code fence open.
+Changenote adds `## 1.3.0` in this example.
+
+Save this Node.js example as `scripts/changelog.mjs`:
+
+```js
+import { readFileSync } from "node:fs";
+
+const input = JSON.parse(readFileSync(0, "utf8"));
+const releases = input.releases.map(({ package: name, notes }) => {
+  const text = notes.map(note => note.summary).join("\n\n");
+  const changes = text || "Released with the fixed version group.";
+  return { package: name, body: "### Changes\n\n" + changes };
+});
+process.stdout.write(JSON.stringify({ releases }));
+```
+
+The deadline is 30 seconds. Stdin and stdout each have an 8 MiB limit.
+Versioning stops without approval or if the command fails, exceeds a limit, or returns invalid output. There is no fallback.
+Changenote validates the whole batch before it writes release files or removes notes.
 
 ## Note types and changelog sections
 
@@ -44,7 +185,7 @@ Preview the note types and sections before versioning:
 changenote status --include-note-types --include-note-sections
 ```
 
-If you edit the configuration from Rust, do not use the return value of `load_config()` to write it back. You would lose the section settings.
+If you edit the configuration from Rust, do not write the result of `load_config()` back to disk. It omits changelog settings.
 
 Upgrade the CLI and Actions together before using typed notes or section configuration.
 To remove this feature before versioning, remove section configuration and `$type` metadata from pending notes.
@@ -52,7 +193,8 @@ Do not edit committed release batches.
 
 ## Automatic commit source links
 
-Set `changelog.source_repository` to enable links from each direct note to its local Git history:
+Set `changelog.source_repository` to track local Git history for each direct note.
+With the native generator, this adds commit links:
 
 ```json
 {
@@ -74,7 +216,7 @@ The links identify commits that changed the note, not necessarily the complete i
 Keep verified PR links in the summary when useful. Several PR links can explain one change.
 
 Before enabling source links, pin the same exact compatible CLI version for generation, preview, and publication.
-To disable source links before versioning, remove the field.
+To disable source tracking before versioning, select `native` and remove `source_repository`.
 For an existing release batch, keep compatible tooling and its historical configuration for replay; do not edit the generated tree.
 
 ## Changelog output controls and native templates
@@ -88,7 +230,7 @@ For an existing release batch, keep compatible tooling and its historical config
 }
 ```
 
-To add metadata, put one line above `{summary}`, separated by a blank line.
+For `native` or `github`, put one metadata line above `{summary}`, separated by a blank line.
 Use `{package}` for the package name, `{version}` for the target version, and `{bump}` for the note's own bump.
 Leave headings and list indentation to the renderer.
 

@@ -66,7 +66,8 @@ If `.changenote/config.json` defines `changelog.sections`, select a configured t
 Select the SemVer bump separately; a type does not determine release compatibility.
 For directly edited notes, store the type as `$type: <type>` in frontmatter, alongside package bumps.
 A note has one type for all its packages; untyped notes remain valid.
-Use `status --include-note-types --include-note-sections` when you need to verify types and planned grouping.
+Use `status --include-note-types --include-note-sections` to check types and preview native grouping offline.
+This preview does not look up GitHub credits or run a custom generator.
 Do not change section configuration unless configuration changes are in scope.
 
 Repeat `--package` to give several packages the same bump.
@@ -102,7 +103,7 @@ Use ASD-STE100 principles for English note text; full compliance is not required
 Give priority to technical accuracy and clear meaning.
 Keep required technical names and terms, and use conventional release-note verbs such as `Add`, `Fix`, and `Remove`.
 
-- Review each note as one future changelog list item; the renderer supplies version headings, section headings, and the outer list marker.
+- Write each note as one future changelog list item. The native renderer supplies the headings and outer list marker.
   - Do not add headings or an outer list marker just to format the generated entry.
   - Use nested lists or numbered steps when needed for related details or migration instructions.
 - Use a separate note and the appropriate bump for each independent change, even within one PR or with the same package and bump.
@@ -122,12 +123,11 @@ Keep required technical names and terms, and use conventional release-note verbs
 - To include a PR reference, add a Markdown link to the note summary, such as `Fix output ([#123](https://github.com/owner/repo/pull/123))`.
   - Use the actual repository URL and verified PR numbers; preserve several links when several PRs explain the change.
   - Omit unknown references; do not guess a PR number or substitute the release PR for the implementation PR.
-  - changenote does not look up or add PR numbers automatically.
-- If `changelog.source_repository` is configured, generated sections also contain automatic commit links from local note history.
-  - These links identify note sources, not necessarily the complete implementation.
-  - Commit new or changed notes before an authorized version operation and provide complete Git history.
-  - Before commit, status can show the summary without automatic links; this does not prove release readiness.
-  - Do not change configuration just to add a note. See the [source-link rules](https://github.com/changenote/changenote/blob/main/docs/notes.md#automatic-commit-source-links).
+  - The `github` generator can add PR and contributor links. It does not remove or reconcile manual credits.
+- If `changelog.source_repository` is set, commit the notes and provide complete Git history before versioning.
+  - The native generator and offline preview use commit links. The preview can omit links for uncommitted notes.
+  - These links and GitHub credits identify changes to the note, not necessarily the complete implementation.
+  - Do not change configuration just to add a note. See [Changelog configuration](https://github.com/changenote/changenote/blob/main/docs/changelogs.md).
 - For a breaking change, identify what no longer works and give the required migration steps.
   - Use imperative sentences for instructions.
   - Select the bump from the repository's compatibility policy; do not assume every breaking change requires `major`.
@@ -177,18 +177,24 @@ Run `version` or `tag` only when the user explicitly requests that specific rele
 Permission to add notes does not authorize versioning; permission to version does not authorize tags, pushes, or publication.
 
 Use pending change notes as input to `version`.
-Do not manually edit the generated release tree; publication validates it.
+Keep the generated release tree unchanged unless the user requests a permitted Release PR edit.
+Only `github` and custom generators permit edits to the new changelog body. Preserve the version heading, separators, history, and all other files.
+Review the text and credits before merge. Publication checks the structure, not the accuracy of these bodies. Native output must match exactly.
 Complete old saved batches containing `notes` with matching old tooling, or inspect release state before manual handling.
 Do not convert old batches by editing committed data.
 
 For an authorized version operation:
 
 1. Require a clean working tree and inspect `uvx changenote status` before applying the plan.
-2. Run `uvx changenote version` without concurrent version commands.
+2. Check `changelog.generator` before you run `uvx changenote version`. Do not run concurrent version commands.
+   - With `github`, check `gh` and `GH_TOKEN` or `GITHUB_TOKEN`. Use `--github-base <branch>` for a nondefault target. Check for missing credits.
+   - For a command array with output enabled and a nonempty plan, require explicit permission to run the trusted command. Only then add `--allow-changelog-script`.
+   - Check the runtime and dependencies first. The command is not sandboxed. It must not modify files or Git state.
 3. Inspect the generated diff and confirm that it contains only the intended release changes.
 4. Run `uvx changenote status` again and confirm that the applied notes are no longer pending.
 
-`version` updates version files, prepends changelog entries, and removes consumed notes without creating `.changenote/releases.json`.
+`version` updates version files and removes consumed notes without creating `.changenote/releases.json`.
+It inserts changelog entries only when output is enabled.
 The first nonempty release with the new CLI removes an existing regular legacy batch file as part of the same recovery transaction.
 Commit that deletion with the other release outputs.
 With no pending notes, no files change, including any legacy batch file.
@@ -233,11 +239,12 @@ Root installs the CLI and prepares supported project tools and caches by default
 | Configure the release commit and PR | `commit-message`, `pr-title`, `pr-draft`. |
 | Configure project preparation | `prepare`, `node-version`, `npm-version`, `rust-toolchain`, `uv-version`. |
 | Publish Git tags or GitHub Releases | `push-git-tags`, `create-github-releases`. |
+| Allow a trusted custom changelog generator during PR management | `allow-changelog-script` (default `'false'`). |
 | Run project-owned build, test, or publication steps | `publish-script`, `release-script`. |
 | Select the management token | `github-token`. |
 
 Root has no `operation` input; GitHub may only warn about an undeclared input instead of failing the workflow.
-With neither script nor enabled publication controls, it only manages the PR.
+Without post-merge scripts or enabled publication controls, it only manages the PR.
 Do not enable publication scripts or built-in publication unless the user requests that behavior.
 
 | `push-git-tags` | `create-github-releases` | Built-in work |
@@ -288,11 +295,11 @@ jobs:
 
 - Make requested local workflow edits without dispatching the workflow.
 - Preserve the requested publication behavior.
-  - Without scripts, enabled root publication controls can complete an older validated batch on later base-branch pushes.
-  - Either nonblank script limits follow-up work to a qualifying new managed merge in the triggering push range.
+  - Without post-merge scripts, enabled root publication controls can complete an older validated batch on later base-branch pushes.
+  - A nonblank `publish-script` or `release-script` limits follow-up work to a qualifying new managed merge in the triggering push range.
     - A later push can replace a pending managed-merge run in the template's concurrency group and skip its scripts.
     - Before enabling scripts with this setup, require durable routing or a recovery path for that merge.
-  - Manual root invocations only manage the PR, regardless of scripts or publication controls; they cannot recover skipped scripts.
+  - Manual root invocations only manage the PR. They can run an authorized changelog generator, but cannot recover skipped post-merge scripts.
   - Workflow menu choices such as `retry-publication` are caller-owned routing, not root operations; never pass them to root.
 - Pin Actions to reviewed full commit SHAs from `changenote/action`, not CLI repository SHAs.
   - Pin other external Actions to reviewed full SHAs as well.
@@ -324,7 +331,12 @@ jobs:
 - Set `pr-draft` only when requested.
   - Empty creates ready PRs; `create` drafts new PRs; both preserve draft status on updates.
   - `always` also converts managed ready PRs to draft on updates, including unchanged generated trees.
-- Keep changelog output enabled when root creates GitHub Releases; tags-only and script-only work can use disabled changelog output.
+- For GitHub credits, check that `changelog.source_repository` matches the workflow repository. The Action selects the PR base branch.
+- Enable `allow-changelog-script: 'true'` on root or `/manage-pr` only with explicit approval in a trusted base-branch workflow.
+  - Review the configured command and supply its runtime and dependencies. Never enable it on contributor PRs.
+  - It receives raw notes, not formatted sections or templates. It does not inherit token variables.
+  - The command reads the batch once during versioning, not during publication or its retries.
+- Keep changelog output enabled when root creates GitHub Releases. Tags and post-merge scripts alone do not require it.
 - Prepare consistent package-manager versions and required caches for PR generation and release replay.
   - Root defaults to `prepare: 'true'` for every invocation, including PR-only and script calls.
   - Set `prepare: 'false'` after caller-owned preparation; this does not skip required CLI or router setup.
@@ -333,8 +345,10 @@ jobs:
 
 ### Root Project Scripts
 
+These rules apply to `publish-script` and `release-script`, not the changelog generator.
+
 Keep tests, builds, and registry publication in `publish-script` when its verified-merge execution satisfies the requested workflow.
-Root scripts require a new first-parent release candidate and exactly one associated merged managed PR in the triggering push range.
+These post-merge scripts require a new first-parent release candidate and exactly one associated merged managed PR in the triggering push range.
 New candidates consume eligible notes and change a configured version file; historical candidates can change a saved batch.
 Routing alone does not authorize execution: the Action must reconstruct and verify the complete release tree first.
 Verify the reserved same-repository head branch, selected base, body marker, and matching merge commit; titles and commit messages are not authority.
@@ -401,7 +415,7 @@ Run it on `pull_request` with read-only permissions, a clean checkout, and enoug
 Do not run release management or publication on contributor PR events.
 The check Action defaults to package coverage; set `coverage: pr` only when that matches repository policy.
 A `skip-release` exemption requires a nonempty policy-based reason and does not bypass invalid-note validation.
-Treat notes, PR titles, branch names, and other contributor data as data, not shell commands or script inputs.
+Treat notes, PR titles, branch names, and other contributor data as data, not executable code.
 
 ### Validate and Recover
 
@@ -417,7 +431,7 @@ After failure, inspect the selected commit, batch, remote tags, Releases, and an
 Do not merge another Release PR until the current batch and downstream artifacts are complete; discovery covers only the latest batch.
 For a failed root invocation, prefer re-running the original eligible run with the same inputs while it still targets the intended batch.
 A new manual root invocation is PR-only, not a substitute for that retry.
-Scripts repeat from the beginning even when GitHub publication is complete; they must safely handle partial and already-completed uploads.
+Post-merge scripts repeat from the beginning even when GitHub publication is complete; they must safely handle partial and already-completed uploads.
 Use standalone `/inspect` and guarded `/publish` only when a separate full-publication retry is needed.
 Standalone `/publish` always handles both tags and Releases; do not use it as a selective retry for root tags-only or script-only work.
 If a newer batch has replaced the intended target, stop for explicit recovery instead of repurposing the retry for that batch.

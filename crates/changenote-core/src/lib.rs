@@ -3,6 +3,7 @@ mod check;
 mod config;
 mod doctor;
 mod generated;
+mod generator;
 mod gradle_properties;
 mod history;
 mod init;
@@ -25,6 +26,8 @@ pub use check::{
 pub use config::{Config, Package, load_config};
 pub use doctor::{DoctorCheck, DoctorReport, DoctorStatus, doctor};
 pub use generated::{add_generated, add_generated_with_type};
+#[doc(hidden)]
+pub use generator::{Generation, GeneratorRunner, PullRequest};
 pub use init::{init, init_with_version_file};
 pub use note::{Note, add, add_with_bumps, add_with_type, parse_note};
 pub use planning::{
@@ -33,5 +36,5 @@ pub use planning::{
 };
 pub use release::{Bump, Release, release_notes, status, tag, version};
 #[doc(hidden)]
-pub use release::{version_with_legacy_output, version_with_output};
+pub use release::{version_with_generator, version_with_legacy_output, version_with_output};
 pub use sections::NoteSection;

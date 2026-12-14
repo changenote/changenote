@@ -1,11 +1,12 @@
 //! Release plans, version application, changelog extraction, and local tags.
 use crate::config::ReleaseConfig;
+use crate::generator::{self, Bodies, Generation};
 use crate::note::NoteData;
 use crate::{
     changelog, config, history, lockfile, note, paths, planning, sections, transaction,
     version_file,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -38,8 +39,6 @@ pub struct Release {
 
 /// Read one package's exact changelog version body without changing files.
 pub fn release_notes(root: &Path, package: &str, version: &Version) -> Result<String> {
-    use anyhow::Context;
-
     let config = config::load_release_config(root)?;
     ensure!(
         sections::enabled(config.changelog.as_ref()),
@@ -146,6 +145,16 @@ pub fn version_with_output(
     legacy: bool,
     sync_lockfiles: bool,
 ) -> Result<Vec<Release>> {
+    version_with_generator(root, legacy, sync_lockfiles, Generation::Native)
+}
+
+#[doc(hidden)]
+pub fn version_with_generator(
+    root: &Path,
+    legacy: bool,
+    sync_lockfiles: bool,
+    generation: Generation<'_>,
+) -> Result<Vec<Release>> {
     let release_config = config::load_release_config(root)?;
     let notes = note::notes(root, &release_config)?;
     let details = planning::plan_with_sources(root, &release_config, &notes, true)?;
@@ -174,22 +183,39 @@ pub fn version_with_output(
     } else {
         Vec::new()
     };
+    let bodies = generator::prepare(
+        root,
+        release_config.changelog.as_ref(),
+        &details,
+        generation,
+    )?;
     let mut writes = Vec::new();
     let mut manifests = Vec::new();
     for detail in &details {
         let release = &detail.detail.release;
         let pkg = &config.packages[&release.package];
         if sections::enabled(release_config.changelog.as_ref()) {
-            let path = paths::checked_path(root, &pkg.path.join("CHANGELOG.md"))?;
+            let relative = pkg.path.join("CHANGELOG.md");
+            let path = paths::checked_path(root, &relative)?;
             let old = if path.exists() {
                 fs::read_to_string(&path)?
             } else {
                 String::new()
             };
-            writes.push((
-                path,
-                changelog::render_sections(release, &old, legacy, &detail.note_sections),
-            ));
+            let text = match &bodies {
+                Bodies::Native => {
+                    changelog::render_sections(release, &old, legacy, &detail.note_sections)
+                }
+                Bodies::Generated(batch) => {
+                    changelog::document(&old, &release.version, &batch[&release.package])?
+                }
+                Bodies::Reviewed(commit) => {
+                    let committed = history::blob(root, commit, &relative)?
+                        .context("missing release changelog")?;
+                    changelog::replay(&old, &release.version, std::str::from_utf8(&committed)?)?
+                }
+            };
+            writes.push((path, text));
         }
         for version_path in
             config::release_version_paths(root, &release_config, std::slice::from_ref(release))?

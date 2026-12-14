@@ -234,6 +234,11 @@ pub(crate) fn plan_with_sources(
             if let Some(repository) = config
                 .changelog
                 .as_ref()
+                .filter(|c| {
+                    !require_sources
+                        || !c.enabled
+                        || c.generator == crate::generator::Generator::Native
+                })
                 .and_then(|c| c.source_repository.as_deref())
             {
                 rendered.notes = direct

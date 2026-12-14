@@ -36,6 +36,7 @@ changenote --help
 ## Release prerequisites
 
 Check the [Git history requirements for local tags](releases.md#local-tags), [PR note checks](checks.md), and optional [commit source links](changelogs.md#automatic-commit-source-links).
+For [GitHub credits](changelogs.md#github-credits), provide GitHub CLI and a token. For a [custom script](changelogs.md#custom-script), provide its runtime and dependencies.
 For manifest releases, prepare the [package manager and offline cache](lockfiles.md) for each existing lockfile.
 
 ## Next step
