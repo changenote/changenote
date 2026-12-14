@@ -83,6 +83,7 @@ fn explicit_defaults_and_empty_object_keep_original_bytes() {
     for controls in [
         json!({}),
         json!({"enabled":true}),
+        json!({"generator":"native"}),
         json!({"note_template":"{summary}"}),
     ] {
         let dir = project(controls);
@@ -169,6 +170,14 @@ fn invalid_controls_fail_before_note_allocation_and_release_writes() {
         json!({"sections":null}),
         json!({"sections":[]}),
         json!({"format":"js"}),
+        json!({"generator":"other"}),
+        json!({"generator":null}),
+        json!({"generator":"github"}),
+        json!({"generator":"github","source_repository":"test/repo"}),
+        json!({"generator":[]}),
+        json!({"generator":["  "]}),
+        json!({"generator":["node", null]}),
+        json!({"generator":["node", "a\0b"]}),
         json!({"note_template":true}),
     ] {
         let dir = project(controls);

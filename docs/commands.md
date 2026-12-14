@@ -52,6 +52,7 @@ changenote status --include-note-paths --include-note-bumps
 changenote status --include-note-types --include-note-sections
 ```
 
+`--include-note-sections` previews native sections offline. It does not look up GitHub credits or run a custom script.
 See [Version groups](version-groups.md) and [Changelog configuration](changelogs.md) to interpret the plan.
 
 ## check
@@ -82,7 +83,14 @@ changenote version
 git diff
 ```
 
-Review [Release behavior](releases.md), including recovery limits, before use.
+Check the configured [changelog generator](changelogs.md#choose-a-generator) before you run the command:
+
+1. Native (default): no generator option is needed.
+2. GitHub: use `changenote version --github-base <branch>` to select a PR base other than the repository default.
+3. Custom script: use `changenote version --allow-changelog-script` only after you review and approve the command.
+
+The JSON matches the default `status` plan. Review the generated bodies in the changelog diff.
+See [Release behavior](releases.md) for review and recovery limits.
 
 ## release-notes
 

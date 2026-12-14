@@ -8,7 +8,7 @@ Start with the package paths below, then select the guide for your setup:
 | Version fields and file formats | [Version sources](version-files.md) |
 | Fixed or linked releases and paused packages | [Version groups](version-groups.md) |
 | Existing lockfiles and offline tools | [Lockfile synchronization](lockfiles.md) |
-| Changelog sections, source links, and templates | [Changelog configuration](changelogs.md) |
+| Changelog generators, sections, source links, and templates | [Changelog configuration](changelogs.md) |
 | PR comparison refs and file filters | [PR note checks](checks.md) |
 
 ## Initialize from an existing version file

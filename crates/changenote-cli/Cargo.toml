@@ -12,5 +12,6 @@ changenote-core = { path = "../changenote-core" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
+rustix = { version = "1", features = ["process"] }
 semver = { version = "1", features = ["serde"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }

@@ -52,11 +52,29 @@
       "description": "Optional changelog output controls, ordered sections, and bounded note rendering. Omission retains the existing output.",
       "type": "object",
       "additionalProperties": false,
+      "if": {
+        "required": ["generator"],
+        "properties": { "generator": { "const": "github" } }
+      },
+      "then": { "required": ["source_repository"] },
       "properties": {
         "enabled": {
           "description": "Write package changelogs. When false, local version and tag remain supported but GitHub publication is unsupported.",
           "type": "boolean",
           "default": true
+        },
+        "generator": {
+          "description": "Select native output, GitHub PR credits, or a trusted command and arguments that generate each package's version body. Custom commands require explicit permission.",
+          "default": "native",
+          "oneOf": [
+            { "enum": ["native", "github"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "prefixItems": [{ "type": "string", "pattern": "\\S" }],
+              "items": { "type": "string" }
+            }
+          ]
         },
         "note_template": {
           "description": "{summary}, or one metadata line followed by a blank line and {summary}. Metadata supports {package}, {version}, and {bump}; the CLI validates placeholders.",
@@ -65,7 +83,7 @@
           "default": "{summary}"
         },
         "source_repository": {
-          "description": "Canonical https://github.com/<owner>/<repo> URL. Enables deterministic note-source commit links from complete local Git history. Omission preserves existing output without source lookups.",
+          "description": "Canonical https://github.com/<owner>/<repo> URL. Enables native commit links or supplies source history for the selected generator. Required for github.",
           "type": "string",
           "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
         },

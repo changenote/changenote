@@ -3,6 +3,7 @@ mod cli_inputs;
 mod completion;
 mod config_policies;
 mod doctor;
+mod generators;
 mod go_modules;
 mod gradle_properties;
 mod lockfiles;

@@ -106,7 +106,11 @@ def prepared_crate(root):
         crate = Path(directory) / "changenote"
         shutil.copytree(public, crate)
         shutil.copytree(root / "crates/changenote-core/src", crate / "src", dirs_exist_ok=True)
-        shutil.copyfile(root / "crates/changenote-cli/src/lib.rs", crate / "src/cli.rs")
+        cli_sources = root / "crates/changenote-cli/src"
+        shutil.copyfile(cli_sources / "lib.rs", crate / "src/cli.rs")
+        for source in cli_sources.glob("*.rs"):
+            if source.name != "lib.rs":
+                shutil.copyfile(source, crate / "src" / source.name)
         shutil.copyfile(root / "crates/changenote-skill/src/lib.rs", crate / "src/skill.rs")
         shutil.copyfile(root / "crates/changenote-skill/SKILL.md", crate / "SKILL.md")
         for source in (root / "crates/changenote-core/tests").glob("*.rs"):

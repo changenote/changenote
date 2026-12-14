@@ -110,6 +110,7 @@ dependencies = [
  "changenote-core",
  "clap",
  "clap_complete",
+ "rustix",
  "semver",
  "serde_json",
 ]

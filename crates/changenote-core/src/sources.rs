@@ -199,6 +199,19 @@ fn introduction(diff: &[u8], path: &Path) -> Option<Option<std::path::PathBuf>> 
     None
 }
 
+pub(crate) fn collect(root: &Path, path: &Path, required: bool) -> Result<Vec<String>> {
+    let Some(commits) = commits(root, path) else {
+        ensure!(
+            !required,
+            "cannot prove note sources for {}; commit the note and provide complete Git history before versioning",
+            path.display()
+        );
+        return Ok(Vec::new());
+    };
+    ensure!(!commits.is_empty(), "note sources cannot be empty");
+    Ok(commits)
+}
+
 pub(crate) fn render(
     root: &Path,
     path: &Path,
@@ -206,20 +219,15 @@ pub(crate) fn render(
     summary: &str,
     required: bool,
 ) -> Result<String> {
-    let Some(commits) = commits(root, path) else {
-        ensure!(
-            !required,
-            "cannot prove note sources for {}; commit the note and provide complete Git history before versioning",
-            path.display()
-        );
+    let commits = collect(root, path, required)?;
+    if commits.is_empty() {
         return Ok(summary.to_owned());
-    };
+    }
     let links = commits
         .iter()
         .map(|sha| format!("[{}]({repository}/commit/{sha})", &sha[..12]))
         .collect::<Vec<_>>()
         .join(", ");
-    ensure!(!links.is_empty(), "note sources cannot be empty");
     // Put sources before literal Markdown so even an unclosed fence cannot hide them.
     Ok(format!("Sources: {links}\n\n{summary}"))
 }

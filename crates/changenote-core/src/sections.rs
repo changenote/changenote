@@ -1,3 +1,4 @@
+use crate::generator::Generator;
 use crate::paths;
 use crate::release::{Bump, Release};
 use crate::template::NoteTemplate;
@@ -9,6 +10,8 @@ use std::collections::BTreeSet;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ChangelogConfig {
+    #[serde(default)]
+    pub generator: Generator,
     #[serde(
         default,
         deserialize_with = "crate::config::deserialize_optional_value"
@@ -55,6 +58,10 @@ impl ChangelogConfig {
         if let Some(repository) = &self.source_repository {
             crate::sources::validate_repository(repository)?;
         }
+        ensure!(
+            self.generator != Generator::Github || self.source_repository.is_some(),
+            "changelog.generator github requires source_repository"
+        );
         let Some(sections) = &self.sections else {
             return Ok(());
         };

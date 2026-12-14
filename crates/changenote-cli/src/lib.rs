@@ -1,3 +1,6 @@
+mod github;
+mod process;
+
 use anyhow::Result;
 use changenote_core as changenote;
 use changenote_core::{Bump, Coverage};
@@ -106,6 +109,15 @@ enum Commands {
     Doctor,
     /// Apply the plan, update changelogs, and consume notes.
     Version {
+        /// Permit the configured trusted changelog command to run for this batch.
+        #[arg(long, conflicts_with_all = ["replay_changelog_from", "legacy_output", "no_lockfiles"])]
+        allow_changelog_script: bool,
+        /// Only credit GitHub pull requests merged into this branch (default: repository default).
+        #[arg(long, conflicts_with_all = ["replay_changelog_from", "legacy_output", "no_lockfiles"])]
+        github_base: Option<String>,
+        /// Validate reviewed release bodies without invoking generators.
+        #[arg(long, hide = true)]
+        replay_changelog_from: Option<String>,
         /// Reconstruct older release trees. Reserved for the publication Action.
         #[arg(long, hide = true)]
         legacy_output: bool,
@@ -265,16 +277,30 @@ fn run(version: &'static str, skill: &str) -> Result<()> {
             );
         }
         Commands::Version {
+            allow_changelog_script,
+            github_base,
+            replay_changelog_from,
             legacy_output,
             no_lockfiles,
-        } => println!(
-            "{}",
-            serde_json::to_string_pretty(&changenote::version_with_output(
+        } => {
+            let runner = process::Runner {
+                root: &cli.root,
+                allow_changelog_script,
+                github_base: github_base.as_deref(),
+            };
+            let mode = match replay_changelog_from.as_deref() {
+                Some(commit) => changenote::Generation::Replay(commit),
+                None if legacy_output || no_lockfiles => changenote::Generation::Native,
+                None => changenote::Generation::Generate(&runner),
+            };
+            let releases = changenote::version_with_generator(
                 &cli.root,
                 legacy_output,
-                !legacy_output && !no_lockfiles
-            )?)?
-        ),
+                !legacy_output && !no_lockfiles,
+                mode,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&releases)?);
+        }
         Commands::ReleaseNotes { package, version } => {
             print!(
                 "{}",

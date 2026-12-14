@@ -72,7 +72,7 @@ fn note_path(path: &Path) -> bool {
         && path.file_name().is_some_and(note::is_note_name)
 }
 
-fn blob(root: &Path, commit: &str, path: &Path) -> Result<Option<Vec<u8>>> {
+pub(crate) fn blob(root: &Path, commit: &str, path: &Path) -> Result<Option<Vec<u8>>> {
     paths::relative(path)?;
     let path: PathBuf = path.components().collect();
     let entry = git(
@@ -111,6 +111,20 @@ fn blob(root: &Path, commit: &str, path: &Path) -> Result<Option<Vec<u8>>> {
             OsStr::new(fields[2]),
         ],
     )?))
+}
+
+pub(crate) fn require_parent(root: &Path, commit: &str) -> Result<()> {
+    ensure!(
+        matches!(commit.len(), 40 | 64) && commit.bytes().all(|b| b.is_ascii_hexdigit()),
+        "expected a full release commit SHA"
+    );
+    let head = text(root, &["rev-parse", "HEAD"])?;
+    let parent = text(root, &["rev-parse", "--verify", &format!("{commit}^1")])?;
+    ensure!(
+        parent == head,
+        "replay must start at the release commit's first parent"
+    );
+    Ok(())
 }
 
 fn copy_blob(root: &Path, commit: &str, file: &Path, target: &Path) -> Result<()> {
