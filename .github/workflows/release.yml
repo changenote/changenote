@@ -68,7 +68,7 @@ jobs:
           cargo test --locked
           cargo build --locked --release
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
-      - uses: changenote/action/manage-pr@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
+      - uses: changenote/action/manage-pr@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         with:
           base-branch: main
           cli-path: ${{ github.workspace }}/target/release/changenote
@@ -102,7 +102,7 @@ jobs:
           cargo build --locked --release
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: changenote/action/inspect@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
+      - uses: changenote/action/inspect@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         id: preview
         with:
           base-branch: main
@@ -118,7 +118,7 @@ jobs:
       - name: Publish selected batch
         id: publish
         if: steps.preview.outputs.release-commit != ''
-        uses: changenote/action/publish@b5a808ce21642ccc01587dc66fd34ce522b74da9 # v0.4.0
+        uses: changenote/action/publish@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         with:
           base-branch: main
           expected-release-commit: ${{ steps.preview.outputs.release-commit }}
