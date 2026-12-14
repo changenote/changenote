@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTION_REVISION = "b5a808ce21642ccc01587dc66fd34ce522b74da9"
+ACTION_REVISION = "ea79339c2c4d70b5be81251aea922b487c6b496c"
 ACTION_MANAGE_PR = "changenote/action/manage-pr@" + ACTION_REVISION
 ACTION_INSPECT = "changenote/action/inspect@" + ACTION_REVISION
 ACTION_PUBLISH = "changenote/action/publish@" + ACTION_REVISION
