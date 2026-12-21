@@ -25,7 +25,7 @@ Use the parent skill's launch block to set `CONTROL`, `RUN`, and `FIXTURE`.
 
 ## Features
 
-- [Write change notes](add-notes.md): named and generated notes, shared and per-package bump flags, inline messages, files, stdin, and collision safety.
+- [Write changenotes](add-notes.md): named and generated notes, shared and per-package bump flags, inline messages, files, stdin, and collision safety.
 - [Review the release plan](planning.md): an empty plan, default output, detailed output, highest-bump selection, and unchanged files.
 - [Check committed changes](pr-checks.md): explicit and configured base refs, missing notes, PR and package coverage, and a documented exemption.
 - [Diagnose the project](doctor.md): healthy input, invalid notes, and read-only failure reports.

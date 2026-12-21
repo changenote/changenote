@@ -79,7 +79,7 @@ Check for the Go tags `v1.2.1` and `sdk/v2.2.1` in the plan. For a single module
 
 Check module paths, imports, and tag prefixes before applying the plan. Run the Go tests for each module separately. For a v2+ migration, update the module directive and affected imports yourself, and review downstream callers.
 
-Commit the change note with its implementation before release approval. The commands below assume that `.changenote/fix-api.md` is tracked and the working tree is clean.
+Commit the changenote with its implementation before release approval. The commands below assume that `.changenote/fix-api.md` is tracked and the working tree is clean.
 
 After release approval:
 

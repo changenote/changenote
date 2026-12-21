@@ -96,7 +96,7 @@
 
 - Sources: [82d5a7fb1c94](https://github.com/changenote/changenote/commit/82d5a7fb1c944a9007476c691233d7876cc0a31d)
   
-  Add optional `changelog.source_repository` to include reproducible commit links for each change note.
+  Add optional `changelog.source_repository` to include reproducible commit links for each changenote.
   Sources include creation and later edits on first-parent history, with actual renames followed.
   Enable source links for this repository's own release notes.
   Use complete Git history and commit notes before versioning; unprovable sources stop version writes.
@@ -224,7 +224,7 @@
 
 ### Minor Changes
 
-- Add optional change note types and configurable changelog sections.
+- Add optional changenote types and configurable changelog sections.
   Use `add --type` and configure `changelog.sections` to group notes by type independently of SemVer bumps.
   Upgrade the CLI and Actions together before using typed notes or section configuration.
 
@@ -232,7 +232,7 @@
 
 ### Patch Changes
 
-- Fix release skill guidance by placing PR links in change notes and removing instructions for unused release notes files.
+- Fix release skill guidance by placing PR links in changenotes and removing instructions for unused release notes files.
 
 ## 0.5.0
 
@@ -310,7 +310,7 @@
 
 - Add reusable GitHub Actions for Release PRs and retry-safe tag and GitHub Release publication, with one Release workflow for automatic runs and manual retries. Reject symlinked release outputs, including the saved release batch.
 
-- Initial release of the Rust CLI with language-independent version files, Markdown change notes, changelogs, and single-package or monorepo release tags.
+- Initial release of the Rust CLI with language-independent version files, Markdown changenotes, changelogs, and single-package or monorepo release tags.
 
 - Require Python 3.12 or later for the Python distribution; drop Python 3.10 and 3.11 support.
 

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 #[derive(Parser)]
 #[command(
     name = "changenote",
-    about = "Language-independent change notes and releases"
+    about = "Language-independent changenotes and releases"
 )]
 struct Cli {
     #[arg(long, global = true, default_value = ".")]

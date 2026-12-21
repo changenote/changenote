@@ -1,7 +1,7 @@
 # Changelog configuration
 
 Configure generated output with the optional `changelog` object in `.changenote/config.json`.
-For note format, bump selection, and writing guidance, see [Change notes](notes.md).
+For note format, bump selection, and writing guidance, see [changenotes](notes.md).
 For insertion and extraction rules, see [Release behavior](releases.md#changelog-entries).
 
 ## Default output

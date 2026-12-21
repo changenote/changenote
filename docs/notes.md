@@ -1,4 +1,4 @@
-# Change notes and changelogs
+# changenotes and changelogs
 
 Use notes to record release changes with the implementation.
 Use [Changelog configuration](https://github.com/changenote/changenote/blob/main/docs/changelogs.md) to change generated output.
@@ -56,7 +56,7 @@ Example `.changenote/message-file.md`:
 pkg-a: minor
 ---
 
-Read change note messages from a file.
+Read changenote messages from a file.
 Use `--message-file <path>` to supply a Markdown file.
 ```
 
@@ -67,7 +67,7 @@ Example `.changenote/quoted-package-names.md`:
 pkg-a: patch
 ---
 
-Fix parsing of quoted package names in change notes.
+Fix parsing of quoted package names in changenotes.
 ```
 
 The combined `CHANGELOG.md` entry is:
@@ -77,12 +77,12 @@ The combined `CHANGELOG.md` entry is:
 
 ### Minor Changes
 
-- Read change note messages from a file.
+- Read changenote messages from a file.
   Use `--message-file <path>` to supply a Markdown file.
 
 ### Patch Changes
 
-- Fix parsing of quoted package names in change notes.
+- Fix parsing of quoted package names in changenotes.
 ```
 
 Leave automatic [commit links](#automatic-commit-source-links) and [template metadata](#changelog-output-controls-and-native-templates) out of the note body.

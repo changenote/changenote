@@ -1,4 +1,4 @@
-# Change notes
+# changenotes
 
 Add or update a Markdown note only when the change requires a release under the repository's policy.
 Decide from the effect on users and release artifacts, not only the file type.

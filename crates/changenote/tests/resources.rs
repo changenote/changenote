@@ -31,12 +31,12 @@ fn separate_notes_match_the_documented_changelog_entry() {
         (
             "feature",
             Bump::Minor,
-            "Read change note messages from a file.\nUse `--message-file <path>` to supply a Markdown file.",
+            "Read changenote messages from a file.\nUse `--message-file <path>` to supply a Markdown file.",
         ),
         (
             "fix",
             Bump::Patch,
-            "Fix parsing of quoted package names in change notes.",
+            "Fix parsing of quoted package names in changenotes.",
         ),
     ] {
         changenote::add(dir.path(), name, vec!["pkg-a".into()], bump, message).unwrap();

@@ -1,7 +1,7 @@
 [project]
 site_url = "https://changenote.github.io/changenote/"
 site_name = "changenote"
-site_description = "Turn Markdown change notes into SemVer versions, changelogs, and release tags."
+site_description = "Turn Markdown changenotes into SemVer versions, changelogs, and release tags."
 # site_author = "Your name"
 
 # copyright = "Copyright &copy; 2026 Your name"
@@ -17,7 +17,7 @@ nav = [
     { "Use with AI agents" = "agents.md" },
   ] },
   { "Guides" = [
-    { "Write change notes" = "notes.md" },
+    { "Write changenotes" = "notes.md" },
     { "Release behavior" = "releases.md" },
     { "Check PR notes" = "checks.md" },
     { "GitHub Actions (external)" = "https://github.com/changenote/action/blob/main/docs/github-actions.md" },

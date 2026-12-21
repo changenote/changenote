@@ -21,7 +21,7 @@ Choose at least two packages per group and keep groups separate.
 For a family of packages, use a name pattern such as `"fixed": [["sdk-*"]]`.
 Do not assume that picomatch patterns work here.
 Review the matches when you add a package: the new package can join future releases.
-Use actual package names in change notes.
+Use actual package names in changenotes.
 
 Check the effect on packages that start at a lower version.
 For example, if the two members start at `1.0.0` and `2.4.9`, a patch note for
@@ -51,5 +51,5 @@ Keep notes for paused packages separate from notes for active packages.
 - Review dependencies on paused packages and check shared lockfiles for changes.
 - Do not use `ignore` to stop publication of an already committed release.
 
-For note format and multi-package assignments, see [Change notes and changelogs](notes.md).
+For note format and multi-package assignments, see [changenotes and changelogs](notes.md).
 For PR comparison settings, see [Check PR notes](checks.md).

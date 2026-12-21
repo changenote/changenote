@@ -1,6 +1,6 @@
 # Release Swift packages and Apple apps
 
-Use changenote for release versions, change notes, changelogs, and Git tags.
+Use changenote for release versions, changenotes, changelogs, and Git tags.
 Use the app's build and distribution tools for Apple build numbers, signing, archives, and uploads.
 
 ## Select an app version source
@@ -117,7 +117,7 @@ Do not run a second bump script after changenote: use one release-version calcul
 ## Build numbers and distribution
 
 A new TestFlight build can keep the same marketing version and use a new build number.
-Do not add a change note only to allocate another build number.
+Do not add a changenote only to allocate another build number.
 For macOS App Store submissions, build numbers must increase across app versions.
 Other Apple platforms can restart the build number for a new app version; each uploaded version/build combination must be unique.
 A shared counter that continues across versions can simplify a cross-platform pipeline.

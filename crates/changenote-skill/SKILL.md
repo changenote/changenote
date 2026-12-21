@@ -1,6 +1,6 @@
 ---
 name: changenote
-description: Manage change notes and releases with the changenote CLI and changenote/action GitHub Actions. Use to initialize .changenote/config.json, add or update notes, inspect SemVer plans and changelogs, apply versions or local tags when explicitly requested, or set up, review, migrate, and troubleshoot release workflows, contributor checks, CI, and publication recovery. Not for standalone registry publication.
+description: Manage changenotes and releases with the changenote CLI and changenote/action GitHub Actions. Use to initialize .changenote/config.json, add or update notes, inspect SemVer plans and changelogs, apply versions or local tags when explicitly requested, or set up, review, migrate, and troubleshoot release workflows, contributor checks, CI, and publication recovery. Not for standalone registry publication.
 ---
 
 # changenote
@@ -97,7 +97,7 @@ Confirm that its JSON plan contains the intended packages, bumps, versions, and 
 `status` does not change files.
 For a note-only task, stop after validation; do not consume the notes.
 
-### Write Change Notes
+### Write changenotes
 
 Use ASD-STE100 principles for English note text; full compliance is not required.
 Give priority to technical accuracy and clear meaning.
@@ -146,7 +146,7 @@ Example `.changenote/fix-quoted-names.md`:
 pkg-a: patch
 ---
 
-Fix parsing of quoted package names in change notes.
+Fix parsing of quoted package names in changenotes.
 The CLI now accepts names such as `"pkg-a"`.
 ```
 
@@ -176,7 +176,7 @@ Replace `pkg-a` with the configured package name.
 Run `version` or `tag` only when the user explicitly requests that specific release action.
 Permission to add notes does not authorize versioning; permission to version does not authorize tags, pushes, or publication.
 
-Use pending change notes as input to `version`.
+Use pending changenotes as input to `version`.
 Keep the generated release tree unchanged unless the user requests a permitted Release PR edit.
 Only `github` and custom generators permit edits to the new changelog body. Preserve the version heading, separators, history, and all other files.
 Review the text and credits before merge. Publication checks the structure, not the accuracy of these bodies. Native output must match exactly.
