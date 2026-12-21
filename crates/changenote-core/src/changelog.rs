@@ -202,8 +202,8 @@ mod tests {
         let release = Release {
             package: "pkg-a".into(),
             notes: vec![
-                "Read change note messages from a file.\nUse `--message-file <path>` to supply a Markdown file.".into(),
-                "Fix parsing of quoted package names in change notes.".into(),
+                "Read changenote messages from a file.\nUse `--message-file <path>` to supply a Markdown file.".into(),
+                "Fix parsing of quoted package names in changenotes.".into(),
             ],
             note_bumps: vec![Bump::Minor, Bump::Patch],
             ..release()
@@ -211,10 +211,10 @@ mod tests {
         let expected = concat!(
             "## 1.1.0\n\n",
             "### Minor Changes\n\n",
-            "- Read change note messages from a file.\n",
+            "- Read changenote messages from a file.\n",
             "  Use `--message-file <path>` to supply a Markdown file.\n\n",
             "### Patch Changes\n\n",
-            "- Fix parsing of quoted package names in change notes.\n\n",
+            "- Fix parsing of quoted package names in changenotes.\n\n",
         );
         assert_eq!(render(&release, "", false), expected);
     }

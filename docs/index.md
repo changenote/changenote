@@ -1,6 +1,6 @@
 # Quickstart
 
-Use changenote to turn Markdown change notes into versions, changelogs, and local release tags.
+Use changenote to turn Markdown changenotes into versions, changelogs, and local release tags.
 This guide uses one package with a plain-text `VERSION` file.
 
 For an agent-led workflow, see [Use with AI agents](agents.md).
@@ -32,7 +32,7 @@ changenote init \
 For existing version files or multiple packages, see [Configuration](configuration.md).
 The remaining steps use the plain-text `VERSION` example.
 
-## 3. Add a change note
+## 3. Add a changenote
 
 ```sh
 changenote add hello-world \
@@ -45,7 +45,7 @@ Commit the configuration, version file, and note with your change.
 Use notes for changes that need a release, according to your repository's policy.
 Documentation-only changes, test-only changes, and internal refactors without release impact normally need no note.
 Do not create empty notes as no-release markers.
-See [Change Notes](notes.md) for note format, bump selection, and changelog sections.
+See [changenotes](notes.md) for note format, bump selection, and changelog sections.
 
 ## 4. Review the release plan
 
@@ -88,7 +88,7 @@ See [Use with AI agents](agents.md) to print it, give an agent a bounded task, a
 | Your task | Start here |
 | --- | --- |
 | Configure an existing project or monorepo | [Package configuration](configuration.md) |
-| Record changes for a release | [Change notes](notes.md) |
+| Record changes for a release | [changenotes](notes.md) |
 | Review outputs or recover from a failed write | [Release behavior](releases.md) |
 | Require notes in contributor PRs | [PR note checks](checks.md) |
 | Find command examples or shell completion | [CLI commands](commands.md) |

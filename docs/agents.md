@@ -1,6 +1,6 @@
 # Use with AI agents
 
-The `changenote` skill helps your agent configure packages, write change notes, review release plans, and set up GitHub Actions.
+The `changenote` skill helps your agent configure packages, write changenotes, review release plans, and set up GitHub Actions.
 
 ## Read the bundled skill
 
@@ -31,5 +31,5 @@ See the [skill source](https://github.com/changenote/changenote/blob/main/crates
 ## Next steps
 
 - [Quickstart](index.md): follow the same workflow with CLI commands.
-- [Change notes](notes.md): decide whether a note is needed and write its summary.
+- [changenotes](notes.md): decide whether a note is needed and write its summary.
 - [CLI commands](commands.md): find command examples and shell setup instructions.

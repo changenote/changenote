@@ -42,7 +42,7 @@ Or select a bump for each package:
 changenote add shared-api --minor pkg-a --patch pkg-b -m "Update the shared API."
 ```
 
-See [Change notes](notes.md) for format, multiple packages, and authoring rules.
+See [changenotes](notes.md) for format, multiple packages, and authoring rules.
 
 ## status
 

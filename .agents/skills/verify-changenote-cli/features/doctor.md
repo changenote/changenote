@@ -25,7 +25,7 @@ Preconditions:
 - **Malformed note.** Write only the invalid-input prerequisite, then run the public command.
 
   ```bash
-  printf 'Not a valid change note.\n' > "$FIXTURE/.changenote/bad.md"
+  printf 'Not a valid changenote.\n' > "$FIXTURE/.changenote/bad.md"
   if uv run --script "$CONTROL" drive "$RUN" doctor-invalid-note doctor; then
     exit 1
   else

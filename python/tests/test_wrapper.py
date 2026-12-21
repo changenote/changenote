@@ -141,7 +141,7 @@ class RunnerTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0)
-        self.assertIn("Language-independent change notes and releases", result.stdout)
+        self.assertIn("Language-independent changenotes and releases", result.stdout)
 
 
 if __name__ == "__main__":

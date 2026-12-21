@@ -1,6 +1,6 @@
 # changenote
 
-A CLI that turns Markdown change notes into SemVer versions, changelogs, and release tags.
+A CLI that turns Markdown changenotes into SemVer versions, changelogs, and release tags.
 Inspired by [Changesets](https://github.com/changesets/changesets).
 
 - Use one package or a monorepo, in any language.
@@ -57,7 +57,7 @@ changenote init --name pkg-a --version-file Cargo.toml
 Use only one initialization command.
 See [configuration](https://github.com/changenote/changenote/blob/main/docs/configuration.md) for other formats and monorepos.
 
-### 2. Add a change note
+### 2. Add a changenote
 
 ```sh
 changenote add hello-world --package pkg-a --bump minor --message "Initial release"
@@ -161,7 +161,7 @@ Update installed skills and exact-name references to `changenote`.
 Browse the [documentation site](https://changenote.github.io/changenote/) by task:
 
 - **Getting started:** [Quickstart](https://github.com/changenote/changenote/blob/main/docs/index.md), [Installation](https://github.com/changenote/changenote/blob/main/docs/installation.md), and [Use with AI agents](https://github.com/changenote/changenote/blob/main/docs/agents.md).
-- **Guides:** [Change notes](https://github.com/changenote/changenote/blob/main/docs/notes.md), [Release behavior](https://github.com/changenote/changenote/blob/main/docs/releases.md), [PR note checks](https://github.com/changenote/changenote/blob/main/docs/checks.md), and [GitHub Actions](https://github.com/changenote/action/blob/main/docs/github-actions.md).
+- **Guides:** [changenotes](https://github.com/changenote/changenote/blob/main/docs/notes.md), [Release behavior](https://github.com/changenote/changenote/blob/main/docs/releases.md), [PR note checks](https://github.com/changenote/changenote/blob/main/docs/checks.md), and [GitHub Actions](https://github.com/changenote/action/blob/main/docs/github-actions.md).
 - **Configuration:** [Packages](https://github.com/changenote/changenote/blob/main/docs/configuration.md), [Version sources](https://github.com/changenote/changenote/blob/main/docs/version-files.md), [Version groups](https://github.com/changenote/changenote/blob/main/docs/version-groups.md), [Lockfiles](https://github.com/changenote/changenote/blob/main/docs/lockfiles.md), and [Changelogs](https://github.com/changenote/changenote/blob/main/docs/changelogs.md).
 - **Integrations:** [Android](https://github.com/changenote/changenote/blob/main/docs/android.md), [Go](https://github.com/changenote/changenote/blob/main/docs/go.md), [Lean 4](https://github.com/changenote/changenote/blob/main/docs/lean.md), and [Swift or Apple apps](https://github.com/changenote/changenote/blob/main/docs/swift.md).
 - **Reference:** [CLI commands](https://github.com/changenote/changenote/blob/main/docs/commands.md) and [Python distribution](https://github.com/changenote/changenote/blob/main/python/README.md).

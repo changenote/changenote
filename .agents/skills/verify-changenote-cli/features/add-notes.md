@@ -1,4 +1,4 @@
-# Write change notes
+# Write changenotes
 
 A user saves Markdown notes with package bumps, then sees them in the pending release plan.
 
