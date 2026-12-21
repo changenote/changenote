@@ -100,6 +100,11 @@ Use the assembly helper instead of direct `cargo package` or `cargo publish` com
 uv run --no-project python scripts/package_crate.py package --locked -p changenote
 ```
 
+The helper copies the CLI source tree to `src/changenote_cli/` in the archive.
+This keeps nested modules and prevents CLI files from replacing core files with the same name.
+Do not add `crates/changenote-cli/src/mod.rs`.
+The helper renames the CLI's `lib.rs` to `mod.rs` in the archive.
+
 To run only the executable suite, use `cargo test --locked -p changenote --test cli`.
 The public crate hosts the suite so Cargo supplies the release executable and package version.
 
