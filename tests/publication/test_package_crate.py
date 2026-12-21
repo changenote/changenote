@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import tempfile
 import tomllib
@@ -22,11 +23,18 @@ class PackageCrate(unittest.TestCase):
         original_manifest, original_lockfile = manifest.read_bytes(), lockfile.read_bytes()
         with packaging.prepared_crate(ROOT) as crate:
             self.assertFalse(crate.is_relative_to(ROOT))
-            for source in (ROOT / "crates/changenote-core/src").iterdir():
-                self.assertEqual(source.read_bytes(), (crate / "src" / source.name).read_bytes())
-            for source in (ROOT / "crates/changenote-cli/src").glob("*.rs"):
-                name = "cli.rs" if source.name == "lib.rs" else source.name
-                self.assertEqual(source.read_bytes(), (crate / "src" / name).read_bytes())
+            core = ROOT / "crates/changenote-core/src"
+            for source in core.rglob("*"):
+                if source.is_file():
+                    bundled = crate / "src" / source.relative_to(core)
+                    self.assertEqual(source.read_bytes(), bundled.read_bytes())
+            cli = ROOT / "crates/changenote-cli/src"
+            bundled_cli = crate / "src/changenote_cli"
+            for source in cli.rglob("*"):
+                if source.is_file():
+                    relative = "mod.rs" if source == cli / "lib.rs" else source.relative_to(cli)
+                    self.assertEqual(source.read_bytes(), (bundled_cli / relative).read_bytes())
+            self.assertFalse((bundled_cli / "lib.rs").exists())
             self.assertEqual(
                 (ROOT / "crates/changenote-skill/src/lib.rs").read_bytes(),
                 (crate / "src/skill.rs").read_bytes(),
@@ -97,6 +105,32 @@ class PackageCrate(unittest.TestCase):
         self.assertFalse(crate.exists())
         self.assertEqual(manifest.read_bytes(), original_manifest)
         self.assertEqual(lockfile.read_bytes(), original_lockfile)
+
+    def workspace_fixture(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        shutil.copytree(ROOT / "crates", root / "crates")
+        shutil.copyfile(ROOT / "Cargo.lock", root / "Cargo.lock")
+        return root
+
+    def test_cli_modules_keep_nested_paths_and_do_not_replace_core_modules(self):
+        root = self.workspace_fixture()
+        cli = root / "crates/changenote-cli/src"
+        (root / "crates/changenote-core/src/shared.rs").write_text("// core\n")
+        (cli / "shared.rs").write_text("mod child;\n")
+        (cli / "shared").mkdir()
+        (cli / "shared/child.rs").write_text("// child\n")
+        with packaging.prepared_crate(root) as crate:
+            self.assertEqual((crate / "src/shared.rs").read_text(), "// core\n")
+            bundled_cli = crate / "src/changenote_cli"
+            self.assertEqual((bundled_cli / "shared.rs").read_text(), "mod child;\n")
+            self.assertEqual((bundled_cli / "shared/child.rs").read_text(), "// child\n")
+
+    def test_cli_entry_point_cannot_overwrite_an_existing_mod_rs(self):
+        root = self.workspace_fixture()
+        (root / "crates/changenote-cli/src/mod.rs").write_text("// existing module\n")
+        with self.assertRaisesRegex(ValueError, r"changenote-cli/src/mod\.rs"):
+            with packaging.prepared_crate(root):
+                self.fail("expected a CLI module name conflict")
 
     def test_legacy_release_layouts_are_not_rewritten(self):
         for member in (False, True):

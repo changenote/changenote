@@ -106,11 +106,11 @@ def prepared_crate(root):
         crate = Path(directory) / "changenote"
         shutil.copytree(public, crate)
         shutil.copytree(root / "crates/changenote-core/src", crate / "src", dirs_exist_ok=True)
-        cli_sources = root / "crates/changenote-cli/src"
-        shutil.copyfile(cli_sources / "lib.rs", crate / "src/cli.rs")
-        for source in cli_sources.glob("*.rs"):
-            if source.name != "lib.rs":
-                shutil.copyfile(source, crate / "src" / source.name)
+        cli = crate / "src/changenote_cli"
+        shutil.copytree(root / "crates/changenote-cli/src", cli)
+        if (cli / "mod.rs").exists():
+            raise ValueError("Cannot rename CLI lib.rs: crates/changenote-cli/src/mod.rs already exists")
+        (cli / "lib.rs").rename(cli / "mod.rs")
         shutil.copyfile(root / "crates/changenote-skill/src/lib.rs", crate / "src/skill.rs")
         shutil.copyfile(root / "crates/changenote-skill/SKILL.md", crate / "SKILL.md")
         for source in (root / "crates/changenote-core/tests").glob("*.rs"):
@@ -132,7 +132,7 @@ def prepared_crate(root):
         main = crate / "src/main.rs"
         main.write_text(
             'extern crate changenote as changenote_core;\n'
-            '#[path = "cli.rs"]\nmod changenote_cli;\n'
+            'mod changenote_cli;\n'
             '#[path = "skill.rs"]\nmod changenote_skill;\n\n' + main.read_text()
         )
         (crate / "Cargo.toml").write_text(
