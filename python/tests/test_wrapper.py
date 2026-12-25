@@ -120,17 +120,27 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), f"changenote {version('changenote')}")
 
     def test_installed_module_prints_bundled_skill(self):
-        expected = Path(__file__).resolve().parents[2] / "crates/changenote-skill/SKILL.md"
+        skill = Path(__file__).resolve().parents[2] / "crates/changenote-skill"
+        index = (skill / "SKILL.md").read_bytes()
         with tempfile.TemporaryDirectory() as directory:
-            result = subprocess.run(
-                [sys.executable, "-m", "changenote", "skill"],
-                cwd=directory,
-                capture_output=True,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stderr, b"")
-            self.assertEqual(result.stdout, expected.read_bytes())
+            def export(*args):
+                result = subprocess.run(
+                    [sys.executable, "-m", "changenote", "skill", *args],
+                    cwd=directory,
+                    capture_output=True,
+                    check=True,
+                )
+                self.assertEqual(result.stderr, b"")
+                return result.stdout
+
+            self.assertEqual(export(), index)
+            full = export("--full")
+            self.assertTrue(full.startswith(index))
+            for topic in (skill / "references").glob("*.md"):
+                with self.subTest(topic=topic.stem):
+                    body = topic.read_bytes()
+                    self.assertEqual(export(topic.stem), index + b"\n" + body)
+                    self.assertEqual(full.count(body), 1)
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_installed_module_runs_rust_help(self):

@@ -85,7 +85,8 @@ The resource tests compare these files with their copies under `crates/changenot
 - `docs/swift.md`
 
 If resource copies differ, report the mismatch or update them when fixes are in scope.
-Keep `crates/changenote-skill/SKILL.md` as the only bundled skill source.
+Keep the bundled skill index and task sources in `crates/changenote-skill/`.
+Verify that the archive includes `SKILL.md` and all registered `references/*.md` files.
 Skills under `.agents/skills/` are repository-local and do not replace that source.
 
 For archive verification, use the assembly helper instead of direct `cargo package`:
@@ -121,7 +122,7 @@ Local checks do not cover the release workflow's macOS and Windows wheel builds.
 
 Check changed commands, paths, links, and examples against the implementation.
 For a bundled skill audit with corrections in scope, use [verify-changenote-skill](../verify-changenote-skill/SKILL.md).
-That skill checks `crates/changenote-skill/SKILL.md` against the implementation and directly corrects confirmed mismatches.
+That skill checks the bundled index and guides against the implementation and directly corrects confirmed mismatches.
 Keep verification-only requests read-only.
 
 For a full verification request, Zensical site verification, site content changes, or `zensical.toml` changes, use [verify-changenote-site](../verify-changenote-site/SKILL.md).

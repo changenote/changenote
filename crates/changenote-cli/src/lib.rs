@@ -4,6 +4,8 @@ mod process;
 use anyhow::Result;
 use changenote_core as changenote;
 use changenote_core::{Bump, Coverage};
+use changenote_skill::{SKILL, TOPICS};
+use clap::builder::PossibleValuesParser;
 use clap::error::ErrorKind;
 use clap::{Parser, Subcommand, ValueEnum};
 use semver::Version;
@@ -134,8 +136,15 @@ enum Commands {
     },
     /// Tag the latest committed release locally; requires complete Git history.
     Tag,
-    /// Print the bundled agent skill to stdout without reading project configuration.
-    Skill,
+    /// Print the bundled agent skill index or a task guide without reading project configuration.
+    Skill {
+        /// Include the guide for this task.
+        #[arg(value_parser = PossibleValuesParser::new(TOPICS.iter().map(|&(name, _)| name)))]
+        topic: Option<String>,
+        /// Include every task in one standalone SKILL.md.
+        #[arg(long, conflicts_with = "topic")]
+        full: bool,
+    },
     /// Print a shell completion script to stdout without reading project configuration.
     Completion {
         #[arg(value_enum)]
@@ -143,7 +152,7 @@ enum Commands {
     },
 }
 
-fn run(version: &'static str, skill: &str) -> Result<()> {
+fn run(version: &'static str) -> Result<()> {
     use anyhow::Context;
     use clap::{CommandFactory, FromArgMatches};
 
@@ -312,7 +321,14 @@ fn run(version: &'static str, skill: &str) -> Result<()> {
                 println!("{tag}");
             }
         }
-        Commands::Skill => print!("{skill}"),
+        Commands::Skill { topic, full } => {
+            print!("{SKILL}");
+            for &(name, guide) in TOPICS {
+                if full || topic.as_deref() == Some(name) {
+                    print!("\n{guide}");
+                }
+            }
+        }
         Commands::Completion { shell } => {
             let shell = match shell {
                 CompletionShell::Bash => clap_complete::Shell::Bash,
@@ -330,8 +346,8 @@ fn run(version: &'static str, skill: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn main(version: &'static str, skill: &str) {
-    if let Err(error) = run(version, skill) {
+pub fn main(version: &'static str) {
+    if let Err(error) = run(version) {
         eprintln!("error: {error:#}");
         std::process::exit(1);
     }
@@ -364,7 +380,13 @@ mod tests {
 
     #[test]
     fn skill_rejects_extra_arguments_and_unknown_options() {
-        for args in [vec!["skill", "extra"], vec!["skill", "--unknown"]] {
+        for args in [
+            vec!["skill", "extra"],
+            vec!["skill", "--unknown"],
+            vec!["skill", "notes", "tag"],
+            vec!["skill", "notes", "--full"],
+            vec!["skill", "--full", "notes"],
+        ] {
             rejects(&args);
         }
     }

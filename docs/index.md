@@ -80,8 +80,10 @@ changenote tag
 
 ## Start with an AI agent
 
-The bundled `changenote` skill supports the same workflow.
-See [Use with AI agents](agents.md) to print it, give an agent a bounded task, and keep a saved copy current.
+Run `changenote skill` to find a task, or ask your agent to read a topic directly.
+For example, `changenote skill planning` prints the shared authorization rules and instructions for reviewing the release plan.
+It does not apply the plan.
+See [Use with AI agents](agents.md) for a sample prompt and how to save all tasks with `changenote skill --full`.
 
 ## Next steps
 

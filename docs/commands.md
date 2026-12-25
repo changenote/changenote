@@ -112,11 +112,33 @@ See [Local tags](releases.md#local-tags) before pushing a tag and [Tag names](co
 
 ## skill
 
+Print the bundled agent skill to standard output.
+Once the CLI is installed, `skill` does not read or write project files or use the network.
+
 ```sh
 changenote skill
+changenote skill notes
+changenote skill --full
 ```
 
-See [Use with AI agents](agents.md) for setup and a bounded task example.
+- `changenote skill` prints a short, valid `SKILL.md` with shared authorization rules and a topic index.
+- `changenote skill <topic>` prints the same skill plus instructions for one task. You can request the topic directly.
+- `changenote skill --full` prints one standalone `SKILL.md` with all tasks. You cannot combine `--full` with a topic.
+
+| Topic | Task |
+| --- | --- |
+| `config` | Configure packages and version sources. |
+| `notes` | Decide whether to add a changenote and write or update it. |
+| `planning` | Review planned versions and changelogs. |
+| `check` | Check pull requests for required notes. |
+| `version` | Apply an approved release plan and review the changes. |
+| `tag` | Identify the release commit or create approved local tags. |
+| `action` | Set up, review, or upgrade GitHub Actions workflows. |
+| `recovery` | Investigate a failed publication before retrying. |
+
+Check `changenote skill --help` for support.
+CLI v0.18.0 and earlier do not support topics or `--full`.
+See [Use with AI agents](agents.md) for a bounded task example and [how to update saved skills](agents.md#keep-a-saved-skill-current).
 
 ## completion
 

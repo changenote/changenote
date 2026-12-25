@@ -43,6 +43,9 @@ class PackageCrate(unittest.TestCase):
                 (ROOT / "crates/changenote-skill/SKILL.md").read_bytes(),
                 (crate / "SKILL.md").read_bytes(),
             )
+            references = ROOT / "crates/changenote-skill/references"
+            for topic in references.glob("*.md"):
+                self.assertEqual(topic.read_bytes(), (crate / "references" / topic.name).read_bytes())
             for source in (ROOT / "crates/changenote-core/tests").glob("*.rs"):
                 self.assertEqual(
                     source.read_text().replace("use changenote_core as changenote;\n", ""),
@@ -131,6 +134,15 @@ class PackageCrate(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"changenote-cli/src/mod\.rs"):
             with packaging.prepared_crate(root):
                 self.fail("expected a CLI module name conflict")
+
+    def test_older_workspace_with_only_a_single_skill_file(self):
+        root = self.workspace_fixture()
+        skill = root / "crates/changenote-skill"
+        shutil.rmtree(skill / "references")
+        (skill / "src/lib.rs").write_text('pub const SKILL: &str = include_str!("../SKILL.md");\n')
+        with packaging.prepared_crate(root) as crate:
+            self.assertEqual((crate / "SKILL.md").read_bytes(), (skill / "SKILL.md").read_bytes())
+            self.assertFalse((crate / "references").exists())
 
     def test_legacy_release_layouts_are_not_rewritten(self):
         for member in (False, True):

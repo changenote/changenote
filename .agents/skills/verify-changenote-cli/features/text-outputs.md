@@ -11,7 +11,7 @@ A user prints the embedded skill, a shell completion script, or one exact change
 
 ## How to get to it (user POV)
 
-- Run `changenote skill`.
+- Run `changenote skill`, `changenote skill notes` and `changenote skill --full`.
 - Run `changenote completion bash`, `changenote completion zsh`, or `changenote completion fish`.
 - Run `changenote release-notes --package verify-pkg --version 1.2.3`.
 
@@ -24,7 +24,10 @@ Preconditions:
   It is verification scaffolding, not proof that release generation works.
 
 - **Embedded skill.** Run `uv run --script "$CONTROL" drive "$RUN" text-skill skill`.
-  Require YAML frontmatter and compare the normalized output bytes with `crates/changenote-skill/SKILL.md`.
+  Require YAML frontmatter and compare the normalized index with `crates/changenote-skill/SKILL.md`.
+  Repeat with `text-skill-notes skill notes` and `text-skill-full skill --full`.
+  Check that both start with the same index and include only the notes guide or all registered guides, respectively.
+  Require a nonzero exit and no partial Markdown for an unknown topic or a topic combined with `--full`.
 - **Completions.** Run all three user entry points.
   Require nonempty shell-specific output that contains `changenote` and known commands such as `status` and `doctor`.
 

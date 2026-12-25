@@ -10,6 +10,7 @@ include = [
     "src/**",
     "tests/**",
     "SKILL.md",
+    "references/*.md",
     "docs/notes.md",
     "docs/swift.md",
     "schema.json",
@@ -20,10 +21,10 @@ include = [
 [dependencies]
 changenote-core = { path = "../changenote-core" }
 changenote-cli = { path = "../changenote-cli" }
-changenote-skill = { path = "../changenote-skill" }
 
 [dev-dependencies]
 anyhow = "1"
+changenote-skill = { path = "../changenote-skill" }
 semver = { version = "1", features = ["serde"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 tempfile = "3"

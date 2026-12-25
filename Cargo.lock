@@ -108,6 +108,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "changenote-core",
+ "changenote-skill",
  "clap",
  "clap_complete",
  "rustix",

@@ -1,12 +1,12 @@
 ---
 name: verify-changenote-skill
-description: Verify crates/changenote-skill/SKILL.md against the current changenote CLI and core source, tests, and relevant changenote/action implementation. Use to check or fix bundled skill drift after implementation changes or for a source-to-skill audit. Immediately correct confirmed mismatches in that file. Not for consumer repositories, release execution, or the full CI gate.
+description: Verify the bundled changenote skill index and task guides against the current changenote CLI and core source, tests, and relevant changenote/action implementation. Use to check or fix bundled skill drift after implementation changes or for a source-to-skill audit. Immediately correct confirmed mismatches in those sources. Not for consumer repositories, release execution, or the full CI gate.
 ---
 
 # Verify the bundled changenote skill
 
-Check the instructions in `crates/changenote-skill/SKILL.md` against the implementation.
-When you confirm a mismatch, immediately edit that file to match the source.
+Check `crates/changenote-skill/SKILL.md` and `crates/changenote-skill/references/*.md` against the implementation.
+When you confirm a mismatch, immediately edit the relevant file to match the source.
 Do not stop at a report or ask for separate permission to make these corrections.
 If the user explicitly requires a read-only review, report findings without edits.
 
@@ -14,7 +14,7 @@ All repository paths below are relative to the changenote repository root.
 
 ## Establish the sources
 
-1. Read `AGENTS.md`, `README.md`, `docs/development.md`, and the complete `crates/changenote-skill/SKILL.md`.
+1. Read `AGENTS.md`, `README.md`, `docs/development.md`, and the complete bundled index and task files.
 2. Inspect `git status --short`, staged and unstaged diffs, and relevant untracked files.
    - Preserve existing work, including edits already present in the bundled skill.
    - Use the current source tree, including uncommitted implementation changes, unless the user selects another revision.
@@ -64,7 +64,7 @@ Do not use its release workflow or old local guides as proof of the Action API.
 ## Correct each confirmed mismatch
 
 1. Identify the skill section and the source path and symbol that prove the mismatch.
-2. Edit `crates/changenote-skill/SKILL.md` immediately, before continuing to the next mismatch.
+2. Edit the relevant index or task file immediately, before continuing to the next mismatch.
    - Fix incorrect syntax, defaults, limits, file effects, examples, links, and recovery steps.
    - Remove unsupported claims or replace them with the actual behavior.
    - Add missing details when an omission makes an instruction incorrect, unsafe, or incomplete.
@@ -79,7 +79,10 @@ For example, a clean-tree instruction can remain a safety rule even when a comma
 
 Keep the bundled skill's `name: changenote`, valid YAML frontmatter, and clear trigger description.
 Use direct English technical prose and the repository's ASD-STE100 rules.
-Keep `crates/changenote-skill/SKILL.md` as the single bundled source; do not create copies.
+Keep shared authorization rules in `SKILL.md` and task-specific procedures in `references/` under `crates/changenote-skill/`.
+Check the topic list in `src/lib.rs` there against the index and `skill --help`.
+Verify that each direct topic includes the shared rules and that `skill --full` includes all tasks once.
+Do not create a separate copy of the full export.
 
 ## Verify the result
 
@@ -122,7 +125,7 @@ For wording-only corrections that preserve operating instructions, create no not
 Report:
 
 - Sections checked and the source revisions used, including Action source when available.
-- Each mismatch, its source evidence, and the correction in `crates/changenote-skill/SKILL.md`.
+- Each mismatch, its source evidence, and the corrected skill path.
 - Exact validation commands, results, and any unverified claims or blocked checks.
 - Changed paths and the release-note decision.
 
