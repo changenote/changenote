@@ -1,13 +1,9 @@
----
-name: verify-changenote-cli
-description: Verify changenote's real CLI user paths in the source repository with isolated projects, PTY transcripts, file snapshots, and exit codes. Use after CLI behavior changes or to reproduce a user-visible failure; not for release execution, consumer repositories, or the full CI gate.
----
+# Reproduce a CLI scenario
 
-# Verify the changenote CLI
-
-Drive the real executable through public commands, then check its output and files.
-Read [the feature index](features/README.md) and the selected journey before launch.
-Use `.agents/skills/verify-changenote/SKILL.md` for the separate CI and distribution checks.
+Read the matching scenario from the skill index before launch.
+Run the public CLI in a fresh helper-owned project for each scenario unless its preconditions say otherwise.
+Keep the fixture free of external credentials.
+Use one Bash session so the variables and cleanup trap stay active.
 
 ## Launch
 
@@ -16,7 +12,7 @@ The helper runs each command in a fresh PTY and keeps proof outside the disposab
 
 ```bash
 set -euo pipefail
-CONTROL=.agents/skills/verify-changenote-cli/scripts/control.py
+CONTROL=.agents/skills/verify-changenote/scripts/control.py
 RUN=$(uv run --script "$CONTROL" launch)
 trap 'uv run --script "$CONTROL" cleanup "$RUN"' EXIT
 FIXTURE=$(uv run --no-project python -c \
@@ -45,8 +41,8 @@ A passing local doctor does not prove registry access, remote permissions, or a 
 
 ## Drive
 
-Use [the feature map](features/README.md) as the maintained verification source.
-Start a fresh run for each feature unless its preconditions say otherwise.
+Run each CLI action through the driver.
+Use only `$FIXTURE` for setup files and fixture Git commands.
 For example, read the initial empty release plan with:
 
 ```bash
@@ -58,9 +54,8 @@ The helper supplies `--root` and returns the CLI exit code.
 Expected failures need explicit exit-code checks in the journey; do not hide unexpected failures with `|| true`.
 For commands that use stdin, pipe the message and keep `--message-file -` as the final arguments.
 
-Do not run `version`, `tag`, hidden release options, or the GitHub Release workflow.
-These limits also apply to disposable fixtures unless the user separately requests the specific release action.
-The mapped `check` journey makes local commits only in its marked scratch repository.
+Release commands and hidden release options are out of scope even in a fixture.
+Only the PR coverage scenario makes local commits, in its own scratch repository.
 It needs an existing Git identity; do not set or change `user.name` or `user.email`.
 
 ## Evidence
@@ -73,15 +68,16 @@ Do not commit these ignored artifacts.
   - For piped messages, `stdin_file` identifies the saved input used by the shell redirection.
   - `terminal.txt` is the PTY transcript with session metadata.
   - `output.txt` is the terminal output with CRLF changed to LF.
-  - CLI stdout and stderr share the PTY; they are not separate streams.
+  - CLI stdout and stderr share the PTY.
+    On a failed `doctor` or `check`, check the JSON report and trailing diagnostic separately.
   - `script-stderr.txt` contains diagnostics from the PTY launcher, not a separate CLI stderr stream.
   - `stdin.txt` records a piped Markdown message when used.
 - `before/` and `after/` contain full fixture files and SHA-256 inventories.
   - Read-only commands must have identical inventories, including Git refs and metadata.
   - For mutations, inspect the saved note bytes as well as a second public `status` view.
-- Record assertions, expected failures, and entry points covered in `$RUN/proof.md`.
+- Record setup actions, assertions, expected failures and entry points covered in `$RUN/proof.md`.
   - Report missing prerequisites and untested paths; do not replace an unavailable path with a convenient one.
-  - One successful entry point does not prove other entries listed in the map.
+  - One successful entry point does not prove other entry points or untested project configurations.
 
 Exercise public commands, not internal library setters or test-only endpoints.
 Fixture setup can write prerequisite data, but must not write the result that the journey claims to prove.
@@ -116,18 +112,16 @@ After cleanup, inspect the saved transcript, command record, snapshots, and `pro
 
 ## Helpers
 
-Always run [control.py](scripts/control.py) with `uv run --script`; do not execute its path directly.
+Always run [control.py](../scripts/control.py) with `uv run --script`; do not execute its path directly.
 Use `uv run --script "$CONTROL" --help` for the command syntax.
 
-Run [the helper regression tests](scripts/test_control.py) after changes to evidence naming, launch, input handling, or cleanup:
+Run [the helper regression tests](../scripts/test_control.py) after moving or changing the driver:
 
 ```bash
-uv run --script .agents/skills/verify-changenote-cli/scripts/test_control.py
+uv run --script .agents/skills/verify-changenote/scripts/test_control.py
 ```
 
 The stdin tests require GNU `timeout` and use the real CLI.
 Find setup-failure proof under `.verifications/*_launch-failure-*/`.
 
-If a prerequisite is missing or the checkout does not build, retain the failed-run evidence and report the blocker instead of claiming verification.
-
-Use `/maintain-verification-skill` to update this skill and its feature map when user paths change.
+If a prerequisite is missing or the checkout does not build, keep any failed-run evidence and report the blocker.
