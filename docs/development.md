@@ -96,7 +96,13 @@ Registry installation remains `cargo install changenote --locked`.
 
 ### Package resources
 
-Edit the bundled skill directly in `crates/changenote-skill/SKILL.md`.
+Keep the shared rules and task index in `crates/changenote-skill/SKILL.md`.
+Edit each task in `crates/changenote-skill/references/<topic>.md`.
+Describe decisions, checks and stop conditions there, not a second list of CLI options or Action inputs.
+Register each topic once in `crates/changenote-skill/src/lib.rs`.
+The CLI uses that list for argument validation, help, completion and the order of the [full export](agents.md#keep-a-saved-skill-current).
+Do not maintain a separate full copy.
+Check the assembled outputs with `cargo test --locked -p changenote --test cli cli::skill::`.
 
 Root `README.md`, `LICENSE`, `schema.json`, `docs/notes.md`, and `docs/swift.md` remain canonical for the other package resources.
 After changing one of those files, copy the current resources into the crate:

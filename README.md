@@ -147,11 +147,19 @@ Use project scripts or separate jobs for registries and other distribution syste
 
 ## Agent skills
 
-Read the [changenote skill](https://github.com/changenote/changenote/blob/main/crates/changenote-skill/SKILL.md) for your installed CLI:
+Use the same CLI version for the skill and project commands.
+Each topic includes the shared authorization rules, so you can request it directly:
 
 ```sh
-changenote skill
+changenote skill          # Short SKILL.md with rules and a topic index
+changenote skill notes    # The same skill plus instructions for writing notes
+changenote skill --full   # All tasks in one standalone SKILL.md
 ```
+
+**Upgrading:** `changenote skill > SKILL.md` now saves only the short skill.
+Check `changenote skill --help` before using topics or `--full`.
+CLI v0.18.0 and earlier do not support them.
+To keep all tasks, [verify the full output before replacing a saved skill](https://github.com/changenote/changenote/blob/main/docs/agents.md#keep-a-saved-skill-current).
 
 The `changenote` skill replaces `changenote-manage-releases`, `changenote-cli`, and `changenote-action`.
 Update installed skills and exact-name references to `changenote`.

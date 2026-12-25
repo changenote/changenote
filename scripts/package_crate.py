@@ -111,8 +111,12 @@ def prepared_crate(root):
         if (cli / "mod.rs").exists():
             raise ValueError("Cannot rename CLI lib.rs: crates/changenote-cli/src/mod.rs already exists")
         (cli / "lib.rs").rename(cli / "mod.rs")
-        shutil.copyfile(root / "crates/changenote-skill/src/lib.rs", crate / "src/skill.rs")
-        shutil.copyfile(root / "crates/changenote-skill/SKILL.md", crate / "SKILL.md")
+        skill = root / "crates/changenote-skill"
+        shutil.copyfile(skill / "src/lib.rs", crate / "src/skill.rs")
+        shutil.copyfile(skill / "SKILL.md", crate / "SKILL.md")
+        # Publication retries can assemble a release that predates skill topics.
+        if (skill / "references").is_dir():
+            shutil.copytree(skill / "references", crate / "references")
         for source in (root / "crates/changenote-core/tests").glob("*.rs"):
             # Integration tests use the public library in the standalone archive.
             (crate / "tests" / f"core_{source.name}").write_text(
@@ -133,7 +137,9 @@ def prepared_crate(root):
         main.write_text(
             'extern crate changenote as changenote_core;\n'
             'mod changenote_cli;\n'
-            '#[path = "skill.rs"]\nmod changenote_skill;\n\n' + main.read_text()
+            'extern crate self as changenote_skill;\n'
+            'mod skill;\n'
+            'pub use skill::*;\n\n' + main.read_text()
         )
         (crate / "Cargo.toml").write_text(
             bundled_manifest(manifest_path.read_text(), implementations)

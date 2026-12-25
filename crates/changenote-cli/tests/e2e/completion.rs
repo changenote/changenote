@@ -38,6 +38,7 @@ fn completion_scripts_include_commands_options_and_values_without_configuration(
             "release-notes",
             "tag",
             "skill",
+            "full",
             "completion",
             "include-note-paths",
             "message-file",
@@ -50,7 +51,7 @@ fn completion_scripts_include_commands_options_and_values_without_configuration(
         }
         // clap_complete does not generate positional argument values for Fish.
         if shell != "fish" {
-            for value in ["bash", "zsh", "fish"] {
+            for value in ["bash", "zsh", "fish", "notes", "recovery"] {
                 assert!(script.contains(value), "{shell} script lacks {value:?}");
             }
         }

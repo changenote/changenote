@@ -70,6 +70,9 @@ class CrateResources(unittest.TestCase):
         self.assertIsInstance(manifest["package"]["version"], str)
         included = manifest["package"]["include"]
         self.assertIn("SKILL.md", included)  # Added by standalone Cargo assembly.
+        for topic in (ROOT / "crates/changenote-skill/references").glob("*.md"):
+            self.assertTrue(any(fnmatch.fnmatchcase(f"references/{topic.name}", pattern)
+                                for pattern in included), topic)
         for name in (*RESOURCE_COPIES, "src/main.rs", "tests/cli.rs",
                      "tests/public_api.rs", "tests/resources.rs"):
             with self.subTest(name=name):
