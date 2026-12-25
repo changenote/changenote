@@ -1,3 +1,13 @@
+## 0.19.0
+
+### Minor Changes
+
+- Sources: [50bf92ad097c](https://github.com/changenote/changenote/commit/50bf92ad097c0d713c52ff82ffc82594509ac0b3)
+  
+  Read the changenote agent skill by task with `changenote skill <topic>`.
+  `changenote skill` now prints shared rules and a topic index instead of the full guide.
+  To keep a standalone copy, change your export command to `changenote skill --full` and verify the output before replacing `SKILL.md`.
+
 ## 0.18.0
 
 ### Minor Changes
