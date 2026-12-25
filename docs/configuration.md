@@ -79,6 +79,9 @@ You can mix manifests and plain-text files in the same repository:
 }
 ```
 
+For a [Blood workspace](blood.md#configure-a-workspace), list each package with its own `package.blood`.
+Do not use `workspace.blood` as a version source or output.
+
 For root and nested Go modules, see the [Go release guide](go.md), including v2+ module paths and tag prefixes.
 
 ## Additional version files and tag prefixes

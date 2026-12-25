@@ -17,6 +17,7 @@ If your manifest inherits or computes the version, use a plain-text
 | Python | In `pyproject.toml`, set `project.version`, or use `tool.poetry.version` if `project.version` is absent. |
 | Rust | Set `package.version` in the package's `Cargo.toml`. |
 | Node.js | Set the top-level `version` in `package.json`. |
+| [Blood](blood.md) | Set the top-level `Package.version` in `package.blood` to an explicit string literal. |
 | Lean 4 | Set `version` in `lakefile.toml` or use `VERSION` with `lakefile.lean`. |
 
 ## File preservation

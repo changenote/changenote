@@ -63,6 +63,19 @@ cargo test --locked -p changenote-core --test manifest_versions real_lake -- --s
 Lean 4.35.0 and its bundled Lake were verified. Check that the output does not
 contain `Skipping real Lake test`.
 
+With Blood 0.0.22 in `PATH`, run:
+
+```sh
+cargo test --locked -p changenote-core \
+  --test manifest_versions real_blood \
+  -- --show-output
+```
+
+The test sets `BLOOD_OFFLINE=1` and `BLOOD_TOOLCHAIN_AUTO=0` for Blood.
+It checks the updated version with `blood --json pkg info NAME` and runs `blood check`.
+If you see `Skipping real Blood test: ...`, the integration check did not run.
+The changenote CLI does not require Blood or Clang.
+
 With a JDK that supports Java 11 source-file mode in `PATH`, run:
 
 ```sh

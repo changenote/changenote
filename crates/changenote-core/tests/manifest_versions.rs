@@ -88,6 +88,17 @@ fn rejects_duplicate_version_and_non_json_without_writes() {
 #[test]
 fn reads_and_updates_manifest_versions() {
     for (filename, before, after) in [
+        ("other.blood", "1.2.3\n", "1.3.0\n"),
+        (
+            "package.blood",
+            ".Package { name: \"pkg\", version: (\"\"\"\r\n    1.2.\\x33\r\n    \"\"\") }",
+            ".Package { name: \"pkg\", version: (\"\"\"\r\n    1.3.0\r\n    \"\"\") }",
+        ),
+        (
+            "package.blood",
+            r#"Package { name: "pkg", version: "1.2.3", toolchain: "1.2.3" }"#,
+            r#"Package { name: "pkg", version: "1.3.0", toolchain: "1.2.3" }"#,
+        ),
         (
             "lakefile.toml",
             "# Lake\nname = 'pkg'\nversion = \"1.2.3\" # release\n\n[[require]]\nname = 'other'\nversion = '1.2.3'\n",
@@ -146,6 +157,32 @@ fn reads_and_updates_manifest_versions() {
         );
         assert!(!dir.path().join(".changenote/change.md").exists());
         assert!(changenote::version(dir.path()).unwrap().is_empty());
+    }
+}
+
+#[test]
+fn blood_replaces_only_the_root_version_bytes() {
+    let manifest = r##"Package {
+    name: "pkg" // 版本: "1.9.9"
+    deps: [Dep { name: "lib", source: .Git { url: "https://example.org/lib", tag: "v1.9.9", version: "1.9.9" } }]
+    version: (r#"TARGET"#), // version: "1.9.9"
+    test_deps: [Dep { name: "test", source: .Git { url: "https://example.org/test", tag: "quoted \"//}\"", version: "1.9.9" } }]
+}
+"##;
+    for newline in ["\n", "\r\n"] {
+        let manifest = manifest.replace('\n', newline);
+        let before = manifest.replace("TARGET", "1.9.9");
+        let after = manifest.replace("TARGET", "1.10.0");
+        let dir = project("package.blood", &before);
+        let root = dir.path();
+        fs::write(root.join("package.lock"), "pinned\n").unwrap();
+        note(root);
+        changenote::version(root).unwrap();
+        assert_eq!(
+            fs::read(root.join("package.blood")).unwrap(),
+            after.as_bytes()
+        );
+        assert_eq!(fs::read(root.join("package.lock")).unwrap(), b"pinned\n");
     }
 }
 
@@ -225,6 +262,33 @@ fn rejects_deeply_nested_json_without_writes() {
 #[test]
 fn rejects_invalid_or_indirect_manifest_versions_without_writes() {
     for (filename, content) in [
+        ("workspace.blood", "1.2.3"),
+        ("package.blood", "1.2.3"),
+        ("package.blood", r#"Package { name: "pkg" }"#),
+        ("package.blood", r#"Package { toolchain: "1.2.3" }"#),
+        (
+            "package.blood",
+            r#"Package { deps: [Dep { source: .Git { version: "1.2.3" } }] }"#,
+        ),
+        (
+            "package.blood",
+            r#"Package { version: "1.2.3", version: "1.2.3" }"#,
+        ),
+        (
+            "package.blood",
+            r#"Package { version: "1.2.3", version: "2.0.0" }"#,
+        ),
+        ("package.blood", r#"Package { version "1.2.3" }"#),
+        ("package.blood", "Package { version: 123 }"),
+        ("package.blood", r#"Package { version: "$release" }"#),
+        ("package.blood", r#"Package { version: "1.2.3" + suffix }"#),
+        ("package.blood", r#"Package { version: "1.2.3", deps: [} }"#),
+        ("package.blood", r#"Package { version: "1.2.3 }"#),
+        ("package.blood", r#"Package { version: "1.2" }"#),
+        ("package.blood", r#"Package { version: "v1.2.3" }"#),
+        ("package.blood", r#"Package { version: "01.2.3" }"#),
+        ("package.blood", r#"Package { version: "1.2.3-rc.1" }"#),
+        ("package.blood", r#"Package { version: "1.2.3+build" }"#),
         ("lakefile.toml", "name = 'pkg'\n"),
         ("lakefile.toml", "[package]\nversion = '1.2.3'\n"),
         ("lakefile.toml", "[[require]]\nversion = '1.2.3'\n"),
@@ -291,33 +355,134 @@ fn rejects_invalid_or_indirect_manifest_versions_without_writes() {
                 .is_err(),
             "init accepted {filename}: {content}"
         );
+        assert!(!uninitialized.path().join("VERSION").exists());
         assert!(!uninitialized.path().join(".changenote").exists());
         assert_eq!(
             fs::read_to_string(uninitialized.path().join(filename)).expect("read invalid manifest"),
             content
         );
         let dir = project(filename, content);
-        fs::write(
-            dir.path().join(".changenote/change.md"),
-            "---\npkg: minor\n---\nChange\n",
-        )
-        .unwrap();
-        assert!(
-            changenote::status(dir.path()).is_err(),
-            "accepted {content}"
-        );
-        assert!(
-            changenote::version(dir.path()).is_err(),
-            "accepted {content}"
+        let root = dir.path();
+        let config = fs::read(root.join(".changenote/config.json")).unwrap();
+        let change = "---\npkg: minor\n---\nChange\n";
+        fs::write(root.join(".changenote/change.md"), change).unwrap();
+        assert!(changenote::status(root).is_err(), "accepted {content}");
+        assert!(changenote::version(root).is_err(), "accepted {content}");
+        assert_eq!(fs::read_to_string(root.join(filename)).unwrap(), content);
+        assert_eq!(
+            fs::read(root.join(".changenote/config.json")).unwrap(),
+            config
         );
         assert_eq!(
-            fs::read_to_string(dir.path().join(filename)).unwrap(),
-            content
+            fs::read_to_string(root.join(".changenote/change.md")).unwrap(),
+            change
         );
-        assert!(dir.path().join(".changenote/change.md").exists());
-        assert!(!dir.path().join("CHANGELOG.md").exists());
-        assert!(!dir.path().join(".changenote/releases.json").exists());
+        assert!(!root.join("CHANGELOG.md").exists());
+        assert!(!root.join(".changenote/releases.json").exists());
     }
+}
+
+fn blood(root: &Path, args: &[&str]) -> std::io::Result<Vec<u8>> {
+    let output = std::process::Command::new("blood")
+        .current_dir(root)
+        .env("BLOOD_OFFLINE", "1")
+        .env("BLOOD_TOOLCHAIN_AUTO", "0")
+        .args(args)
+        .output()?;
+    assert!(
+        output.status.success(),
+        "blood {args:?} failed: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(output.stdout)
+}
+
+fn check_blood(root: &Path, packages: &[(&str, &str)]) {
+    for &(name, version) in packages {
+        let info = blood(root, &["--json", "pkg", "info", name]).unwrap();
+        let info: serde_json::Value = serde_json::from_slice(&info).unwrap();
+        assert_eq!(info["version"], version, "{name}");
+    }
+    blood(root, &["check"]).unwrap();
+}
+
+#[test]
+fn real_blood_accepts_updated_single_package_and_workspace_versions() {
+    let library = |name: &str| {
+        format!(
+            "namespace {name}\n\npub fn value() -> i32 {{ 42 }}\n\ntest \"returns 42\" {{ assert value() == 42 }}\n"
+        )
+    };
+    let single = || {
+        let dir = project(
+            "package.blood",
+            r#"Package { name: "pkg", version: "1.2.3" }"#,
+        );
+        fs::create_dir(dir.path().join("src")).unwrap();
+        fs::write(dir.path().join("src/lib.blood"), library("pkg")).unwrap();
+        dir
+    };
+
+    let dir = single();
+    let root = dir.path();
+    if let Err(error) = blood(root, &["--version"]) {
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{error}");
+        eprintln!("Skipping real Blood test: {error}");
+        return;
+    }
+    check_blood(root, &[("pkg", "1.2.3")]);
+    note(root);
+    changenote::version(root).unwrap();
+    check_blood(root, &[("pkg", "1.3.0")]);
+
+    let workspace = single();
+    let root = workspace.path();
+    let members = r#"Workspace { members: [".", "apps/*", "pkg/*"] }"#;
+    fs::write(root.join("workspace.blood"), members).unwrap();
+    fs::create_dir_all(root.join("apps/cli")).unwrap();
+    let cli = r#"Package { name: "cli", version: "1.2.3", entry: "cli.main", deps: [Dep { name: "helper" }] }"#;
+    fs::write(root.join("apps/cli/package.blood"), cli).unwrap();
+    fs::write(
+        root.join("apps/cli/main.blood"),
+        "namespace cli\n\npub fn main() { assert helper.value() == 42 }\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("pkg/helper")).unwrap();
+    fs::write(
+        root.join("pkg/helper/package.blood"),
+        r#"Package { name: "helper", version: "1.2.3" }"#,
+    )
+    .unwrap();
+    fs::write(root.join("pkg/helper/lib.blood"), library("helper")).unwrap();
+    fs::write(
+        root.join(".changenote/config.json"),
+        serde_json::json!({"packages": {
+            "pkg": {"path": ".", "version_file": "package.blood"},
+            "cli": {"path": "apps/cli", "version_file": "package.blood"},
+            "helper": {"path": "pkg/helper", "version_file": "package.blood"}
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    check_blood(
+        root,
+        &[("pkg", "1.2.3"), ("cli", "1.2.3"), ("helper", "1.2.3")],
+    );
+    changenote::add(root, "fix", vec!["helper".into()], Bump::Patch, "Fix").unwrap();
+    changenote::version(root).unwrap();
+    assert_eq!(
+        fs::read_to_string(root.join("workspace.blood")).unwrap(),
+        members
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("apps/cli/package.blood")).unwrap(),
+        cli
+    );
+    check_blood(
+        root,
+        &[("pkg", "1.2.3"), ("cli", "1.2.3"), ("helper", "1.2.4")],
+    );
 }
 
 #[test]
@@ -362,6 +527,11 @@ fn mixed_language_monorepo_updates_only_noted_packages() {
         ("rust", "Cargo.toml", "[package]\nversion = '0.1.0'\n"),
         ("node", "package.json", "{\"version\":\"0.1.0\"}\n"),
         ("lean", "lakefile.toml", "name = 'pkg'\nversion = '0.1.0'\n"),
+        (
+            "blood",
+            "package.blood",
+            r#"Package { name: "blood", version: "0.1.0" }"#,
+        ),
         ("go", "VERSION", "0.1.0\n"),
     ] {
         fs::create_dir(dir.path().join(name)).unwrap();
@@ -379,16 +549,22 @@ fn mixed_language_monorepo_updates_only_noted_packages() {
     changenote::add(
         dir.path(),
         "change",
-        vec!["python".into(), "go".into(), "lean".into()],
+        vec!["python".into(), "go".into(), "lean".into(), "blood".into()],
         Bump::Patch,
         "Fix",
     )
     .unwrap();
     let releases = changenote::version(dir.path()).unwrap();
-    assert_eq!(releases.len(), 3);
-    assert_eq!(releases[0].tag, "changenote/go@v0.1.1");
-    assert_eq!(releases[1].tag, "changenote/lean@v0.1.1");
-    assert_eq!(releases[2].tag, "changenote/python@v0.1.1");
+    assert_eq!(releases.len(), 4);
+    assert_eq!(releases[0].tag, "changenote/blood@v0.1.1");
+    assert_eq!(releases[1].tag, "changenote/go@v0.1.1");
+    assert_eq!(releases[2].tag, "changenote/lean@v0.1.1");
+    assert_eq!(releases[3].tag, "changenote/python@v0.1.1");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("blood/package.blood")).unwrap(),
+        r#"Package { name: "blood", version: "0.1.1" }"#
+    );
+    assert!(!dir.path().join("blood/package.lock").exists());
     assert_eq!(
         fs::read_to_string(dir.path().join("lean/lakefile.toml")).expect("read Lake manifest"),
         "name = 'pkg'\nversion = \"0.1.1\"\n"

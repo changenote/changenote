@@ -1,3 +1,4 @@
+mod blood_manifest;
 mod changelog;
 mod check;
 mod config;

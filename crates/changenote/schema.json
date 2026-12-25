@@ -132,7 +132,7 @@
           "minLength": 1
         },
         "version_file": {
-          "description": "Version file relative to the package directory. Use VERSION, pyproject.toml, Cargo.toml, package.json, lakefile.toml (top-level version), gradle.properties (appVersionName with a positive appVersionCode incremented on release), or an .xcconfig file with one literal MARKETING_VERSION assignment. Parent components are not allowed.",
+          "description": "Version file relative to the package directory. Use VERSION, pyproject.toml, Cargo.toml, package.json, package.blood (explicit top-level Package.version string literal), lakefile.toml (top-level version), gradle.properties (appVersionName with a positive appVersionCode incremented on release), or an .xcconfig file with one literal MARKETING_VERSION assignment. Parent components are not allowed.",
           "type": "string",
           "minLength": 1
         },

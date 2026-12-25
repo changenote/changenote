@@ -1,27 +1,9 @@
-use serde_json::Value;
+use super::{cli, success};
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Command;
 
 const PROPERTIES: &str = "appVersionName=0.10.0\nappVersionCode=20\n";
-
-fn cli(root: &Path, path: Option<&Path>, args: &[&str]) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_changenote"));
-    command.current_dir(root).args(args);
-    if let Some(path) = path {
-        command.env("PATH", path);
-    }
-    command.output().expect("run changenote")
-}
-
-fn success(output: Output) -> Value {
-    assert!(
-        output.status.success(),
-        "CLI failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).expect("parse CLI JSON")
-}
 
 fn git(root: &Path, args: &[&str]) {
     let output = Command::new("git")
@@ -149,26 +131,42 @@ fn native_android_commands_need_no_runtime_and_check_does_not_change_versions() 
 #[test]
 #[cfg(unix)]
 fn later_lockfile_failure_restores_both_android_values_and_all_release_inputs() {
+    assert_rollback("gradle.properties", PROPERTIES, "appVersionCode=21");
+}
+
+#[test]
+#[cfg(unix)]
+fn later_lockfile_failure_restores_blood_and_all_release_inputs() {
+    assert_rollback(
+        "package.blood",
+        "Package { name: \"app\", version: \"0.10.0\" }\n",
+        r#"Package { name: "app", version: "0.11.0" }"#,
+    );
+}
+
+#[cfg(unix)]
+fn assert_rollback(filename: &str, manifest: &str, updated_line: &str) {
     use std::fs::Permissions;
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().expect("create rollback fixture");
     let root = dir.path();
     fs::create_dir(root.join(".changenote")).expect("create note folder");
+    let config = serde_json::json!({"packages": {
+        "app": {"path": ".", "version_file": filename, "version_outputs": ["package.json"]}
+    }})
+    .to_string();
     let files = [
-        ("gradle.properties", PROPERTIES),
+        (filename, manifest),
         ("package.json", "{\"version\":\"0.10.0\"}\n"),
         ("package-lock.json", "original lock\n"),
         ("CHANGELOG.md", "# Existing releases\n"),
         (".changenote/releases.json", "[]\n"),
         (
             ".changenote/change.md",
-            "---\napp: minor\n---\nAdd an Android feature.\n",
+            "---\napp: minor\n---\nAdd a feature.\n",
         ),
-        (
-            ".changenote/config.json",
-            r#"{"packages":{"app":{"path":".","version_file":"gradle.properties","version_outputs":["package.json"]}}}"#,
-        ),
+        (".changenote/config.json", config.as_str()),
     ];
     for (path, content) in files {
         fs::write(root.join(path), content).expect("write rollback input");
@@ -176,22 +174,33 @@ fn later_lockfile_failure_restores_both_android_values_and_all_release_inputs() 
     let bin = root.join("bin");
     fs::create_dir(&bin).expect("create fake tool folder");
     let tool = bin.join("npm");
-    fs::write(&tool, "#!/bin/sh\nseen=false\nwhile IFS= read -r line; do\n  [ \"$line\" != 'appVersionCode=21' ] || seen=true\ndone < gradle.properties\n[ \"$seen\" = true ] || exit 42\nprintf 'observed updated Android code; forced failure' >&2\nprintf 'partial lock' > package-lock.json\nexit 1\n").expect("write failing tool");
+    fs::write(
+        &tool,
+        format!(
+            r#"#!/bin/sh
+seen=false
+while IFS= read -r line; do
+  [ "$line" != '{updated_line}' ] || seen=true
+done < {filename}
+[ "$seen" = true ] || exit 42
+IFS= read -r node < package.json
+[ "$node" = '{{"version":"0.11.0"}}' ] || exit 43
+printf 'partial lock' > package-lock.json
+printf 'observed updated manifests; forced failure' >&2
+exit 1
+"#
+        ),
+    )
+    .expect("write failing tool");
     fs::set_permissions(tool, Permissions::from_mode(0o755)).expect("make fake tool executable");
+    let before = super::snapshot(root);
     let output = cli(root, Some(&bin), &["version"]);
     assert!(!output.status.success(), "release must fail");
     assert!(
         String::from_utf8_lossy(&output.stderr)
-            .contains("observed updated Android code; forced failure"),
+            .contains("observed updated manifests; forced failure"),
         "failure did not occur after manifest writes: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    for (path, content) in files {
-        assert_eq!(
-            fs::read_to_string(root.join(path)).expect("read restored input"),
-            content,
-            "{path} was not restored"
-        );
-    }
-    assert!(!root.join("VERSION").exists());
+    assert_eq!(super::snapshot(root), before);
 }
