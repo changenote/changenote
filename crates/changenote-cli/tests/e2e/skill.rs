@@ -30,7 +30,8 @@ fn skill_topics_include_the_shared_rules_and_compose_the_full_export() {
     let help = cli(dir.path(), &["skill", "--help"]);
     let help = String::from_utf8(help.stdout).unwrap();
     let mut expected = crate::SKILL.to_owned();
-    assert!(expected.starts_with("---\nname: changenote\n"));
+    let skill_name = "name: changenote";
+    assert!(expected.lines().take(2).eq(["---", skill_name]));
     assert!(expected.contains("Require an explicit request for each release action"));
     assert!(help.contains("--full"));
     for name in [
@@ -53,7 +54,10 @@ fn skill_topics_include_the_shared_rules_and_compose_the_full_export() {
     assert!(full.status.success());
     assert!(full.stderr.is_empty());
     assert_eq!(full.stdout, expected.as_bytes());
-    assert_eq!(expected.matches("name: changenote\n").count(), 1);
+    assert_eq!(
+        expected.lines().filter(|&line| line == skill_name).count(),
+        1
+    );
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
