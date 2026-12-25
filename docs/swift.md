@@ -111,6 +111,9 @@ If the repository already uses a plain-text `VERSION`, retain it as the primary 
 }
 ```
 
+This example uses `version_outputs` for compatibility with older tools.
+After you [upgrade the tools](https://github.com/changenote/changenote/blob/main/docs/configuration.md#migrate-to-structured-settings), you can rename the field to `additional_version_files` without changing the paths.
+
 Start with the same version in both files.
 Do not run a second bump script after changenote: use one release-version calculation.
 

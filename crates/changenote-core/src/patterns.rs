@@ -1,31 +1,44 @@
 //! Validated file and package-name patterns. Matching never uses lossy paths.
 use anyhow::{Result, ensure};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use std::path::Path;
 
 #[derive(Default)]
 pub(crate) struct FilePatterns(Option<(GlobSet, GlobSet)>);
 
-impl<'de> Deserialize<'de> for FilePatterns {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
-        use serde::de::Error;
-
-        let patterns = Vec::<String>::deserialize(deserializer)?;
-        Self::try_new(&patterns).map_err(D::Error::custom)
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FilePatternLists {
+    include: Vec<String>,
+    #[serde(default)]
+    exclude: Vec<String>,
 }
 
-impl FilePatterns {
-    fn try_new(patterns: &[String]) -> Result<Self> {
-        let mut included = GlobSetBuilder::new();
-        let mut excluded = GlobSetBuilder::new();
-        let mut has_inclusion = false;
-        for value in patterns {
-            let (exclude, pattern) = match value.strip_prefix('!') {
-                Some(pattern) => (true, pattern),
-                None => (false, value.as_str()),
-            };
+impl FilePatternLists {
+    pub(crate) fn from_legacy(patterns: Vec<String>) -> Self {
+        let (mut exclude, include): (Vec<_>, Vec<_>) =
+            patterns.into_iter().partition(|s| s.starts_with('!'));
+        for pattern in &mut exclude {
+            pattern.remove(0);
+        }
+        Self { include, exclude }
+    }
+
+    pub(crate) fn compile(&self) -> Result<FilePatterns> {
+        ensure!(
+            !self.include.is_empty(),
+            "check.file_patterns.include (changed_file_patterns) requires an inclusion pattern"
+        );
+        Ok(FilePatterns(Some((
+            Self::build(&self.include)?,
+            Self::build(&self.exclude)?,
+        ))))
+    }
+
+    fn build(patterns: &[String]) -> Result<GlobSet> {
+        let mut builder = GlobSetBuilder::new();
+        for pattern in patterns {
             ensure!(
                 !(pattern.is_empty()
                     || pattern.starts_with('/')
@@ -50,20 +63,13 @@ impl FilePatterns {
                 .empty_alternates(false)
                 .allow_unclosed_class(false)
                 .build()?;
-            if exclude {
-                excluded.add(glob);
-            } else {
-                has_inclusion = true;
-                included.add(glob);
-            }
+            builder.add(glob);
         }
-        ensure!(
-            has_inclusion,
-            "changed_file_patterns requires an inclusion pattern"
-        );
-        Ok(Self(Some((included.build()?, excluded.build()?))))
+        Ok(builder.build()?)
     }
+}
 
+impl FilePatterns {
     pub(crate) fn matches(&self, path: &Path) -> bool {
         self.0
             .as_ref()
@@ -115,8 +121,12 @@ pub(crate) fn expand_fixed(groups: &[Vec<String>], names: &[&str]) -> Result<Vec
 mod tests {
     use super::*;
 
+    fn legacy(values: &[&str]) -> Result<FilePatterns> {
+        FilePatternLists::from_legacy(values.iter().map(|s| s.to_string()).collect()).compile()
+    }
+
     fn patterns(values: &[&str]) -> FilePatterns {
-        FilePatterns::try_new(&values.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap()
+        legacy(values).unwrap()
     }
 
     #[test]
@@ -176,11 +186,7 @@ mod tests {
             vec!["{a,b"],
             vec!["[z-a]"],
         ] {
-            assert!(
-                FilePatterns::try_new(&values.iter().map(|s| s.to_string()).collect::<Vec<_>>())
-                    .is_err(),
-                "{values:?}"
-            );
+            assert!(legacy(&values).is_err(), "{values:?}");
         }
     }
 

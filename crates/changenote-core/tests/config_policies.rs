@@ -218,6 +218,27 @@ fn ignore_rejects_invalid_lists_and_mixed_notes_before_allocation_or_writes() {
 }
 
 #[test]
+fn structured_groups_reject_overlaps_unknown_members_and_partial_pauses() {
+    for release in [
+        json!({"version_groups":[{"mode":"fixed","packages":["missing*"]}]}),
+        json!({"version_groups":[{"mode":"fixed","packages":["a","*"]}]}),
+        json!({"version_groups":[{"mode":"fixed","packages":["a*"]}]}),
+        json!({"version_groups":[{"mode":"linked","packages":["a","missing"]}]}),
+        json!({"version_groups":[
+            {"mode":"fixed","packages":["a*","b"]},
+            {"mode":"linked","packages":["a","c"]}
+        ]}),
+        json!({"paused_packages":["b"],"version_groups":[{"mode":"fixed","packages":["*"]}]}),
+        json!({"paused_packages":["missing"]}),
+    ] {
+        let dir = project(json!({"release":release}));
+        let before = snapshot(dir.path());
+        assert!(changenote::status(dir.path()).is_err(), "{release}");
+        assert_eq!(snapshot(dir.path()), before);
+    }
+}
+
+#[test]
 fn fixed_patterns_expand_before_group_validation_and_keep_sorted_causes() {
     let dir = project(json!({"fixed":[["b","a*"]]}));
     let root = dir.path();

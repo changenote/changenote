@@ -96,6 +96,36 @@ fn configured_ref_fallback_and_override_are_read_only() {
 }
 
 #[test]
+fn structured_filters_use_literal_bangs_and_exclusions_take_priority() {
+    let dir = project();
+    let root = dir.path();
+    setting(
+        root,
+        "check",
+        serde_json::json!({
+            "base_ref": "base",
+            "file_patterns": {"include":["!src/**", "docs/keep.md"], "exclude":["docs/**", "!src/tests/**"]}
+        }),
+    );
+    for name in ["docs/keep.md", "!src/tests/test.rs", "src/main.rs"] {
+        write(
+            root,
+            &format!("packages/pkg/{name}"),
+            "no coverage required",
+        );
+    }
+    commit(root);
+    assert!(cli(root, &["check"]).status.success());
+    write(root, "packages/pkg/!src/main.rs", "requires a note");
+    commit(root);
+    let result = cli(root, &["check"]);
+    assert_eq!(result.status.code(), Some(1), "{result:?}");
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["changed_packages"], serde_json::json!(["pkg"]));
+    assert!(cli(root, &["check", "--since", "HEAD"]).status.success());
+}
+
+#[test]
 fn configured_ref_rejects_invalid_values_even_with_override() {
     for value in [
         Value::Null,

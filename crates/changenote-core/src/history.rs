@@ -141,29 +141,13 @@ fn copy_blob(root: &Path, commit: &str, file: &Path, target: &Path) -> Result<()
 fn snapshot(root: &Path, commit: &str, target: &Path) -> Result<config::ReleaseConfig> {
     let config_path = Path::new(".changenote/config.json");
     copy_blob(root, commit, config_path, target)?;
-    let value: serde_json::Value = serde_json::from_slice(&fs::read(target.join(config_path))?)?;
-    for package in value["packages"]
-        .as_object()
-        .context("invalid packages")?
-        .values()
-    {
-        let directory = Path::new(package["path"].as_str().context("invalid package path")?);
+    let config = config::ConfigFile::read(target)?;
+    for (directory, file) in config.version_sources() {
         paths::relative(directory)?;
-        let primary = package["version_file"]
-            .as_str()
-            .context("invalid version file")?;
-        let mut files = vec![primary];
-        if let Some(outputs) = package.get("version_outputs") {
-            for output in outputs.as_array().context("invalid version outputs")? {
-                files.push(output.as_str().context("invalid version output")?);
-            }
-        }
-        for file in files {
-            paths::relative(Path::new(file))?;
-            copy_blob(root, commit, &directory.join(file), target)?;
-        }
+        paths::relative(file)?;
+        copy_blob(root, commit, &directory.join(file), target)?;
     }
-    config::load_release_config(target)
+    config::validate(target, config)
 }
 
 fn version_sources_changed(

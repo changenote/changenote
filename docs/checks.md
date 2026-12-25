@@ -14,7 +14,7 @@ changenote check --since origin/main --coverage package
 changenote check --since origin/main --skip-release --reason "Documentation only"
 ```
 
-Set `"base_branch": "origin/main"` in `.changenote/config.json` to omit `--since` for routine checks.
+Set `check.base_ref` in `.changenote/config.json` to omit `--since` for routine checks. See the [example below](#file-patterns-for-note-checks).
 Use `--since` to override that ref for one check. Set the Release PR and publication targets separately in the Action inputs.
 
 For package changes since the merge base:
@@ -55,21 +55,30 @@ For tested, isolated fixtures, see [changenote/example](https://github.com/chang
 
 ## File patterns for note checks
 
-Use `changed_file_patterns` in `.changenote/config.json` to limit which files require notes.
-For example, exclude `docs/` and `tests/` within each package:
+Use `check.file_patterns` to limit which files require notes.
+For example, add this `check` object beside `packages` to compare against `origin/main` and exclude `docs/` and `tests/` in each package:
 
 ```json
 {
-  "changed_file_patterns": ["**", "!docs/**", "!tests/**"]
+  "check": {
+    "base_ref": "origin/main",
+    "file_patterns": {
+      "include": ["**"],
+      "exclude": ["docs/**", "tests/**"]
+    }
+  }
 }
 ```
 
-Match paths relative to the deepest package directory, with forward slashes.
-Include at least one pattern, such as `**` for all files. Prefix exclusions with `!`.
-Unlike Git ignore rules, exclusions take priority regardless of pattern order.
+By default, checks cover all package files. These patterns affect coverage only, not pending releases.
 
-Use these patterns for coverage only, not to filter pending releases.
-Upgrade CLI and check Action pins together before using this setting.
+- Use glob patterns relative to the deepest package directory. Separate path components with forward slashes.
+- Supply a nonempty `include` array. The `exclude` array is optional.
+- Exclusions take priority regardless of pattern order. A leading `!` is literal in both arrays.
+
+With [older tooling](configuration.md#migrate-to-structured-settings), use `base_branch` and `changed_file_patterns` at the top level.
+The equivalent legacy patterns are `["**", "!docs/**", "!tests/**"]`.
+When moving an exclusion to `exclude`, remove exactly one leading `!`. For example, `"!!draft/**"` becomes `"!draft/**"`.
 
 ## GitHub Action report
 
