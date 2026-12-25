@@ -1,3 +1,11 @@
+## 0.18.0
+
+### Minor Changes
+
+- Sources: [792c92faa588](https://github.com/changenote/changenote/commit/792c92faa588facec34b0470eec3837f48e4b2db)
+  
+  Configure note checks, release groups and changelog generators with structured settings. Existing configurations still work. Keep legacy settings until your CLI and GitHub Actions support the new format.
+
 ## 0.17.0
 
 ### Minor Changes
