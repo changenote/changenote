@@ -31,6 +31,7 @@ nav = [
   ] },
   { "Integrations" = [
     { "Android apps" = "android.md" },
+    { "Blood packages" = "blood.md" },
     { "Go modules" = "go.md" },
     { "Lean 4 packages" = "lean.md" },
     { "Swift packages and Apple apps" = "swift.md" },

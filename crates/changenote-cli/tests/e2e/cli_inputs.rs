@@ -68,6 +68,14 @@ fn init_adopts_existing_sources_without_changing_bytes() {
             "packages/lean/lakefile.toml",
             "version = \"1.2.3\" # keep\n",
         ),
+        (
+            "package.blood",
+            "Package { name: \"pkg\", version: \"1.2.3\" }",
+        ),
+        (
+            "apps/pkg/package.blood",
+            "Package {\r\n    name: \"pkg\"\r\n    version: \"1.2.3\" // keep\r\n}\r\n",
+        ),
         ("VERSION", "  1.2.3\n"),
         ("packages/sdk/Cargo.toml", "[package]\nversion = '1.2.3'\n"),
     ] {
@@ -99,6 +107,7 @@ fn init_adopts_existing_sources_without_changing_bytes() {
         );
         if path != "VERSION" {
             assert!(!dir.path().join("VERSION").exists());
+            assert!(!source.parent().unwrap().join("VERSION").exists());
         }
         let config_bytes = fs::read(dir.path().join(".changenote/config.json")).unwrap();
         assert!(
@@ -113,6 +122,44 @@ fn init_adopts_existing_sources_without_changing_bytes() {
             fs::read(dir.path().join(".changenote/config.json")).unwrap(),
             config_bytes
         );
+    }
+}
+
+#[test]
+fn invalid_blood_init_reports_the_source_and_writes_nothing() {
+    for (path, content, reason) in [
+        (
+            "package.blood",
+            r#"Package { name: "pkg", toolchain: "1.2.3" }"#,
+            "missing",
+        ),
+        (
+            "package.blood",
+            r#"Package { version: "1.2.3", version: "1.2.3" }"#,
+            "duplicate",
+        ),
+        ("package.blood", "Package { version: 123 }", "quoted"),
+        (
+            "package.blood",
+            r#"Package { version: "1.2.3-rc.1" }"#,
+            "stable SemVer",
+        ),
+        ("workspace.blood", "1.2.3\n", "package.blood"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join(path), content).unwrap();
+        let output = cli(root, &["init", "--name", "my-app", "--version-file", path]);
+        assert!(!output.status.success());
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains(path) && error.contains(reason), "{error}");
+        if path == "package.blood" {
+            assert!(error.contains("Package.version"), "{error}");
+            assert!(error.contains(r#"version: "0.1.0""#), "{error}");
+        }
+        assert_eq!(fs::read(root.join(path)).unwrap(), content.as_bytes());
+        assert!(!root.join(".changenote").exists());
+        assert!(!root.join("VERSION").exists());
     }
 }
 

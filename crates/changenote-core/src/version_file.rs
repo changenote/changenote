@@ -1,3 +1,4 @@
+use crate::blood_manifest;
 use crate::gradle_properties::GradleProperties;
 use crate::json_value::{self, JsonValue};
 use anyhow::{Context, Result, ensure};
@@ -20,7 +21,7 @@ enum VersionFile {
         document: DocumentMut,
         version_path: &'static [&'static str],
     },
-    Xcconfig {
+    Literal {
         content: String,
         span: Range<usize>,
     },
@@ -30,6 +31,16 @@ impl VersionFile {
     fn load(path: &Path) -> Result<(Self, Version)> {
         let content = fs::read_to_string(path)?;
         let file = match path.file_name().and_then(|name| name.to_str()) {
+            Some("package.blood") => {
+                let (text, span) = blood_manifest::version(&content)
+                    .context("expected one literal Package.version, e.g. version: \"0.1.0\"")?;
+                let version = stable_version(&text)
+                    .context("Package.version must be stable SemVer, e.g. version: \"0.1.0\"")?;
+                return Ok((Self::Literal { content, span }, version));
+            }
+            Some("workspace.blood") => anyhow::bail!(
+                "workspace.blood is not a version source; use the member's package.blood"
+            ),
             Some("gradle.properties") => Self::Gradle(GradleProperties::parse(content.clone())?),
             Some("package.json") => Self::Json {
                 document: serde_json::from_str(&content)?,
@@ -73,7 +84,7 @@ impl VersionFile {
                     version_path,
                 }
             }
-            _ if path.extension().is_some_and(|ext| ext == "xcconfig") => Self::Xcconfig {
+            _ if path.extension().is_some_and(|ext| ext == "xcconfig") => Self::Literal {
                 span: xcconfig_version_span(&content)?,
                 content: content.clone(),
             },
@@ -82,7 +93,7 @@ impl VersionFile {
         let text = match &file {
             Self::Plain => content.trim().to_owned(),
             Self::Gradle(properties) => properties.version().to_owned(),
-            Self::Xcconfig { content, span } => content[span.clone()].to_owned(),
+            Self::Literal { content, span } => content[span.clone()].to_owned(),
             Self::Json { document, .. } => {
                 document
                     .get("version")
@@ -99,13 +110,17 @@ impl VersionFile {
                 .with_context(|| format!("{} must be an explicit string", version_path.join(".")))?
                 .to_owned(),
         };
-        let version = Version::parse(&text)?;
-        ensure!(
-            version.pre.is_empty() && version.build.is_empty(),
-            "only stable SemVer versions are supported"
-        );
-        Ok((file, version))
+        Ok((file, stable_version(&text)?))
     }
+}
+
+fn stable_version(text: &str) -> Result<Version> {
+    let version = Version::parse(text)?;
+    ensure!(
+        version.pre.is_empty() && version.build.is_empty(),
+        "only stable SemVer versions are supported"
+    );
+    Ok(version)
 }
 
 fn xcconfig_version_span(content: &str) -> Result<Range<usize>> {
@@ -179,7 +194,7 @@ pub(crate) fn version_content(path: &Path, version: &Version, legacy: bool) -> R
     match file {
         VersionFile::Plain => Ok(format!("{version}\n")),
         VersionFile::Gradle(properties) => properties.with_version(version),
-        VersionFile::Xcconfig { mut content, span } => {
+        VersionFile::Literal { mut content, span } => {
             content.replace_range(span, &version.to_string());
             Ok(content)
         }

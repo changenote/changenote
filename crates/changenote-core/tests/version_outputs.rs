@@ -78,6 +78,98 @@ fn updates_all_formats_without_a_saved_batch() {
     assert!(!root.join(".changenote/releases.json").exists());
 }
 
+fn blood_outputs(outputs: Value, manifest: &str) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join(".changenote")).unwrap();
+    fs::create_dir(root.join("other")).unwrap();
+    let config = json!({"packages": {
+        "app": {"path": ".", "version_file": "package.blood", "version_outputs": ["VERSION"]},
+        "other": {"path": "other", "version_file": "VERSION", "version_outputs": outputs}
+    }});
+    fs::write(root.join(".changenote/config.json"), config.to_string()).unwrap();
+    fs::write(
+        root.join(".changenote/change.md"),
+        "---\napp: minor\nother: patch\n---\nFix\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("package.blood"),
+        r#"Package { name: "app", version: "1.2.3" }"#,
+    )
+    .unwrap();
+    fs::write(root.join("VERSION"), "1.2.3\n").unwrap();
+    fs::write(root.join("other/VERSION"), "1.2.3\n").unwrap();
+    fs::write(root.join("other/package.blood"), manifest).unwrap();
+    dir
+}
+
+const OTHER_MANIFEST: &str = "Package { name: \"other\", version: \"1.2.3\" } // keep\r\n";
+
+#[test]
+fn synchronizes_blood_as_both_primary_and_additional_output() {
+    let dir = blood_outputs(json!(["package.blood"]), OTHER_MANIFEST);
+    let root = dir.path();
+    assert_eq!(changenote::status(root).unwrap().len(), 2);
+    assert_eq!(read(root, "other/package.blood"), OTHER_MANIFEST);
+    changenote::version(root).unwrap();
+    assert_eq!(read(root, "VERSION"), "1.3.0\n");
+    assert_eq!(
+        read(root, "package.blood"),
+        r#"Package { name: "app", version: "1.3.0" }"#
+    );
+    assert_eq!(read(root, "other/VERSION"), "1.2.4\n");
+    assert_eq!(
+        read(root, "other/package.blood"),
+        OTHER_MANIFEST.replace("1.2.3", "1.2.4")
+    );
+    assert!(!root.join("package.lock").exists());
+    assert!(!root.join("other/package.lock").exists());
+}
+
+#[test]
+fn invalid_blood_output_leaves_all_packages_untouched() {
+    for (outputs, manifest) in [
+        (json!(["package.blood"]), r#"Package { name: "other" }"#),
+        (
+            json!(["package.blood"]),
+            r#"Package { name: "other", version: "9.0.0" }"#,
+        ),
+        (json!(["missing/package.blood"]), OTHER_MANIFEST),
+        (json!(["package.blood", "./package.blood"]), OTHER_MANIFEST),
+        (json!(["../package.blood"]), OTHER_MANIFEST),
+        (json!(["workspace.blood"]), OTHER_MANIFEST),
+    ] {
+        let dir = blood_outputs(outputs.clone(), manifest);
+        let root = dir.path();
+        fs::create_dir(root.join("other/missing")).unwrap();
+        fs::write(root.join("other/workspace.blood"), "1.2.3\n").unwrap();
+        fs::write(root.join("CHANGELOG.md"), "# App\n").unwrap();
+        fs::write(root.join("other/CHANGELOG.md"), "# Other\n").unwrap();
+        let snapshot = || {
+            [
+                ".changenote/config.json",
+                ".changenote/change.md",
+                "package.blood",
+                "VERSION",
+                "CHANGELOG.md",
+                "other/package.blood",
+                "other/VERSION",
+                "other/CHANGELOG.md",
+                "other/workspace.blood",
+            ]
+            .map(|path| read(root, path))
+        };
+        let before = snapshot();
+        assert!(changenote::status(root).is_err(), "{outputs}: {manifest}");
+        assert_eq!(snapshot(), before);
+        assert!(changenote::version(root).is_err(), "{outputs}: {manifest}");
+        assert_eq!(snapshot(), before);
+        assert!(!root.join("other/missing/package.blood").exists());
+        assert!(!root.join(".changenote/releases.json").exists());
+    }
+}
+
 #[test]
 fn updates_poetry_as_an_additional_version_output() {
     let dir = fixture(json!(["pyproject.toml"]));
