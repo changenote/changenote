@@ -1,3 +1,17 @@
+## 0.17.0
+
+### Minor Changes
+
+- Sources: [c8f5fa79ef71](https://github.com/changenote/changenote/commit/c8f5fa79ef715f523daa854f5ab1ec8fcd1931f2)
+  
+  Use `package.blood` as a version source or additional output. If you store a plain-text version in `package.blood` or `workspace.blood`, rename the file to `VERSION` and update the configuration.
+
+### Patch Changes
+
+- Sources: [1857d47fe15e](https://github.com/changenote/changenote/commit/1857d47fe15e0bc0edd2d7062ca5bfe86a556532)
+  
+  Keep CLI sources in a separate directory in the Cargo archive so nested modules are included and CLI files cannot replace core files with the same name.
+
 ## 0.16.0
 
 ### Minor Changes
