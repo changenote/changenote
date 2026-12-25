@@ -26,6 +26,8 @@ pub(crate) struct ChangelogConfig {
     pub note_template: Option<NoteTemplate>,
     #[serde(
         default,
+        rename = "source_repository_url",
+        alias = "source_repository",
         deserialize_with = "crate::config::deserialize_optional_value"
     )]
     pub source_repository: Option<String>,
@@ -60,7 +62,7 @@ impl ChangelogConfig {
         }
         ensure!(
             self.generator != Generator::Github || self.source_repository.is_some(),
-            "changelog.generator github requires source_repository"
+            "changelog.generator github requires source_repository_url (source_repository)"
         );
         let Some(sections) = &self.sections else {
             return Ok(());

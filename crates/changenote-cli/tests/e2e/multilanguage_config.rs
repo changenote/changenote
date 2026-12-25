@@ -33,21 +33,43 @@ fn commit(root: &Path) {
 
 #[test]
 fn all_policies_preserve_mixed_sources_and_pause_notes_without_external_tools() {
-    for enabled in [true, false] {
+    for (enabled, structured) in [(true, false), (false, false), (true, true), (false, true)] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        write(root,".changenote/config.json",&json!({
+        let output_key = if structured {
+            "additional_version_files"
+        } else {
+            "version_outputs"
+        };
+        let mut config = json!({
             "packages":{
-                "go-api":{"path":"go-api","version_file":"VERSION","version_outputs":["COPY"]},
+                "go-api":{"path":"go-api","version_file":"VERSION",(output_key):["COPY"]},
                 "go-lib":{"path":"go-lib","version_file":"VERSION"},
-                "rust":{"path":"rust","version_file":"Cargo.toml","version_outputs":["VERSION"]},
-                "python":{"path":"python","version_file":"pyproject.toml","version_outputs":["VERSION"]},
-                "node":{"path":"node","version_file":"package.json","version_outputs":["VERSION"]}
+                "rust":{"path":"rust","version_file":"Cargo.toml",(output_key):["VERSION"]},
+                "python":{"path":"python","version_file":"pyproject.toml",(output_key):["VERSION"]},
+                "node":{"path":"node","version_file":"package.json",(output_key):["VERSION"]}
             },
-            "fixed":[["go-*"]], "linked":[["rust","python"]], "ignore":["python"],
-            "base_branch":"comparison", "changed_file_patterns":["src/**"],
             "changelog":{"enabled":enabled,"note_template":"{package}@{version} [{bump}]\n\n{summary}"}
-        }).to_string());
+        });
+        if structured {
+            config["check"] =
+                json!({"base_ref":"comparison","file_patterns":{"include":["src/**"]}});
+            config["release"] = json!({
+                "paused_packages":["python"],
+                "version_groups":[
+                    {"mode":"fixed","packages":["go-*"]},
+                    {"mode":"linked","packages":["rust","python"]}
+                ]
+            });
+            config["changelog"]["generator"] = json!({"type":"native"});
+        } else {
+            config["fixed"] = json!([["go-*"]]);
+            config["linked"] = json!([["rust", "python"]]);
+            config["ignore"] = json!(["python"]);
+            config["base_branch"] = json!("comparison");
+            config["changed_file_patterns"] = json!(["src/**"]);
+        }
+        write(root, ".changenote/config.json", &config.to_string());
         write(root, "go-api/VERSION", "1.0.0\n");
         write(root, "go-api/COPY", "1.0.0\n");
         write(root, "go-api/go.mod", "module example.com/api\n\ngo 1.24\n");

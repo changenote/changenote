@@ -124,7 +124,7 @@ Keep required technical names and terms, and use conventional release-note verbs
   - Use the actual repository URL and verified PR numbers; preserve several links when several PRs explain the change.
   - Omit unknown references; do not guess a PR number or substitute the release PR for the implementation PR.
   - The `github` generator can add PR and contributor links. It does not remove or reconcile manual credits.
-- If `changelog.source_repository` is set, commit the notes and provide complete Git history before versioning.
+- If `changelog.source_repository_url` (legacy name: `changelog.source_repository`) is set, commit the notes and provide complete Git history before versioning.
   - The native generator and offline preview use commit links. The preview can omit links for uncommitted notes.
   - These links and GitHub credits identify changes to the note, not necessarily the complete implementation.
   - Do not change configuration just to add a note. See [Changelog configuration](https://github.com/changenote/changenote/blob/main/docs/changelogs.md).
@@ -186,9 +186,9 @@ Do not convert old batches by editing committed data.
 For an authorized version operation:
 
 1. Require a clean working tree and inspect `uvx changenote status` before applying the plan.
-2. Check `changelog.generator` before you run `uvx changenote version`. Do not run concurrent version commands.
+2. Check `changelog.generator` (`type` in the object form) before you run `uvx changenote version`. Do not run concurrent version commands.
    - With `github`, check `gh` and `GH_TOKEN` or `GITHUB_TOKEN`. Use `--github-base <branch>` for a nondefault target. Check for missing credits.
-   - For a command array with output enabled and a nonempty plan, require explicit permission to run the trusted command. Only then add `--allow-changelog-script`.
+   - For `script` or a legacy command array with output enabled and a nonempty plan, require explicit permission to run the trusted command. Only then add `--allow-changelog-script`.
    - Check the runtime and dependencies first. The command is not sandboxed. It must not modify files or Git state.
 3. Inspect the generated diff and confirm that it contains only the intended release changes.
 4. Run `uvx changenote status` again and confirm that the applied notes are no longer pending.
@@ -305,6 +305,7 @@ jobs:
   - Pin other external Actions to reviewed full SHAs as well.
   - If a reviewed SHA is unavailable, leave a clearly marked template and report that it is not ready to run.
 - Select compatible CLI and Action versions; their release versions are independent.
+  - Keep [legacy configuration settings](https://github.com/changenote/changenote/blob/main/docs/configuration.md#migrate-to-structured-settings) until the pinned Action and CLI support the new forms.
   - Upgrade the Action before enabling file-free CLI releases.
   - Replace `.changenote/releases.json` readers with verified `release-commit` and `releases` outputs.
   - Historical metadata-only batches remain supported; note-bearing historical batches keep their completed-publication-only restriction.
@@ -331,7 +332,7 @@ jobs:
 - Set `pr-draft` only when requested.
   - Empty creates ready PRs; `create` drafts new PRs; both preserve draft status on updates.
   - `always` also converts managed ready PRs to draft on updates, including unchanged generated trees.
-- For GitHub credits, check that `changelog.source_repository` matches the workflow repository. The Action selects the PR base branch.
+- For GitHub credits, check that `changelog.source_repository_url` (legacy name: `changelog.source_repository`) matches the workflow repository. The Action selects the PR base branch.
 - Enable `allow-changelog-script: 'true'` on root or `/manage-pr` only with explicit approval in a trusted base-branch workflow.
   - Review the configured command and supply its runtime and dependencies. Never enable it on contributor PRs.
   - It receives raw notes, not formatted sections or templates. It does not inherit token variables.

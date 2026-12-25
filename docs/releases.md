@@ -27,7 +27,7 @@ In an existing changelog, keep the title and introduction before the first relea
 
 You can configure [note types and changelog sections](changelogs.md#note-types-and-changelog-sections) or [output controls and templates](changelogs.md#changelog-output-controls-and-native-templates).
 Keep changelog output enabled for built-in GitHub Release publication.
-If you set [source_repository](changelogs.md#automatic-commit-source-links), provide complete note history for release generation and replay.
+If you configure [source links](changelogs.md#automatic-commit-source-links), provide complete note history for release generation and replay.
 
 ## Release PR review
 
@@ -35,6 +35,7 @@ Check the actual `CHANGELOG.md` diff for each package. The Action uses the gener
 Review the summaries, migration steps, and credits against the original changes.
 
 The Action uses the configuration from the release commit's first parent and the notes consumed by the release.
+Keep [legacy settings](configuration.md#migrate-to-structured-settings) until the pinned Action and CLI both support the new format.
 The [generator](changelogs.md#choose-a-generator) determines what you can edit before merge:
 
 1. Native: do not edit the output. The Action rebuilds the changelog and compares it byte for byte.

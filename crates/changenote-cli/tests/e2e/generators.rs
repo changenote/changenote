@@ -127,8 +127,8 @@ if [ -f "$dir/fail" ]; then exit 42; fi
         fs::write(path, cfg.to_string()).unwrap();
     }
 
-    fn github(&self) {
-        self.configure(json!({"generator":"github", "source_repository":REPO}));
+    fn github(&self, settings: Value) {
+        self.configure(settings);
         let gh = self.tools.path().join("gh");
         fs::write(
             &gh,
@@ -180,7 +180,7 @@ const REPO: &str = "https://github.com/test/repo";
 #[test]
 fn github_groups_per_path_deduplicates_requests_and_replays_offline() {
     let p = Project::new(true);
-    p.github();
+    p.github(json!({"generator":{"type":"github"}, "source_repository_url":REPO}));
     let dir = p.tools.path();
     let summary = "Fix by @alice (#101).\n\nMore details.";
     let note = |path, text| {
@@ -300,7 +300,7 @@ fn github_groups_per_path_deduplicates_requests_and_replays_offline() {
 #[test]
 fn github_lookup_failure_keeps_notes_but_unproven_local_history_is_fatal() {
     let p = Project::new(true);
-    p.github();
+    p.github(json!({"generator":"github", "source_repository":REPO}));
     p.add();
     let note = p.root.join(".changenote/fix.md");
     let original = fs::read(&note).unwrap();
@@ -394,6 +394,27 @@ fn script_receives_one_raw_batch_and_only_controls_bodies() {
     );
     assert!(!p.tools.path().join("evaluated").exists());
     assert_eq!(success(p.cli(&["status"])).trim(), "[]");
+}
+
+#[test]
+fn structured_script_requires_permission_and_preserves_arguments() {
+    let p = Project::new(true);
+    p.configure(json!({"generator":{
+        "type": "script",
+        "command": [p.tools.path().join("test runner"), "literal $(touch evaluated)"]
+    }}));
+    p.add();
+    let plan = success(p.cli(&["status"]));
+    assert!(
+        p.rejected(p.cli(&["version"]))
+            .contains("--allow-changelog-script")
+    );
+    assert!(!p.tools.path().join("calls").exists());
+    assert_eq!(success(p.cli(VERSION)), plan);
+    assert_eq!(
+        fs::read_to_string(p.tools.path().join("calls")).unwrap(),
+        "called\n"
+    );
 }
 
 #[test]

@@ -73,7 +73,8 @@ The repository maintainer must select the same exact compatible CLI version for 
     - Test hosted event delivery, permissions, branch rules, and publication in an authorized disposable repository before production use.
     - Local validation does not authorize a production configuration change, workflow dispatch, or publication.
 
-To downgrade tooling before generating a batch, first remove `changelog.source_repository`; older CLIs reject the field.
+Before downgrading to tools that support only `changelog.source_repository`, [restore the legacy field](configuration.md#migrate-to-structured-settings).
+If the target CLI predates source links, remove the source repository setting before downgrading.
 For a committed batch, retain compatible tooling and its historical configuration until publication completes.
 Do not remove links from its generated tree, bypass replay, edit saved batches, move tags, or rewrite published Releases.
 

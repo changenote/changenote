@@ -132,27 +132,30 @@ fn note_only_retractions_and_renames_preserve_the_last_release() {
 
 #[test]
 fn additional_version_file_changes_are_not_skipped_as_note_maintenance() {
-    let dir = fixture();
-    let root = dir.path();
-    fs::write(root.join("MIRROR"), "1.2.3\n").unwrap();
-    let path = root.join(".changenote/config.json");
-    let mut config: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    config["packages"]["pkg"]["version_outputs"] = json!(["MIRROR"]);
-    fs::write(path, config.to_string()).unwrap();
-    commit(root);
-    changenote::version(root).unwrap();
-    commit(root);
-    add(root, "pending");
-    commit(root);
-    fs::remove_file(root.join(".changenote/pending.md")).unwrap();
-    fs::write(root.join("MIRROR"), "9.0.0\n").unwrap();
-    commit(root);
-    assert!(
-        tag(root)
-            .unwrap_err()
-            .contains("version output does not match primary version")
-    );
-    assert!(git(root, &["tag", "--list"]).is_empty());
+    for key in ["version_outputs", "additional_version_files"] {
+        let dir = fixture();
+        let root = dir.path();
+        fs::write(root.join("MIRROR"), "1.2.3\n").unwrap();
+        let path = root.join(".changenote/config.json");
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        config["packages"]["pkg"][key] = json!(["MIRROR"]);
+        fs::write(path, config.to_string()).unwrap();
+        commit(root);
+        changenote::version(root).unwrap();
+        commit(root);
+        add(root, "pending");
+        commit(root);
+        fs::remove_file(root.join(".changenote/pending.md")).unwrap();
+        fs::write(root.join("MIRROR"), "9.0.0\n").unwrap();
+        commit(root);
+        assert!(
+            tag(root)
+                .unwrap_err()
+                .contains("version output does not match primary version")
+        );
+        assert!(git(root, &["tag", "--list"]).is_empty());
+    }
 }
 
 #[test]

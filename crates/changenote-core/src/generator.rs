@@ -19,21 +19,49 @@ pub(crate) enum Generator {
 impl<'de> Deserialize<'de> for Generator {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::Error;
-        let value = serde_json::Value::deserialize(deserializer)?;
-        match value.as_str() {
-            Some("native") => return Ok(Self::Native),
-            Some("github") => return Ok(Self::Github),
-            _ => {}
+
+        #[derive(Deserialize)]
+        #[serde(
+            untagged,
+            deny_unknown_fields,
+            expecting = "a changelog.generator object, built-in name or command array"
+        )]
+        enum Input {
+            Typed {
+                #[serde(rename = "type")]
+                kind: String,
+                #[serde(
+                    default,
+                    deserialize_with = "crate::config::deserialize_optional_value"
+                )]
+                command: Option<Vec<String>>,
+            },
+            Name(String),
+            Command(Vec<String>),
         }
-        if let Ok(argv) = serde_json::from_value::<Vec<String>>(value)
-            && argv.first().is_some_and(|s| !s.trim().is_empty())
-            && argv.iter().all(|s| !s.contains('\0'))
-        {
-            return Ok(Self::Script(argv));
+
+        let (kind, command) = match Input::deserialize(deserializer)? {
+            Input::Typed { kind, command } => (kind, command),
+            Input::Name(name) => (name, None),
+            Input::Command(command) => ("script".into(), Some(command)),
+        };
+        match (kind.as_str(), command) {
+            ("native", None) => Ok(Self::Native),
+            ("github", None) => Ok(Self::Github),
+            ("script", Some(command))
+                if command.first().is_some_and(|s| !s.trim().is_empty())
+                    && command.iter().all(|s| !s.contains('\0')) =>
+            {
+                Ok(Self::Script(command))
+            }
+            ("script", _) => Err(D::Error::custom(
+                "changelog.generator script requires a nonempty command without NUL characters",
+            )),
+            ("native" | "github", _) => Err(D::Error::custom(
+                "only the script generator accepts command",
+            )),
+            _ => Err(D::Error::custom("unknown changelog.generator type")),
         }
-        Err(D::Error::custom(
-            "changelog.generator must be native, github or a nonempty command array",
-        ))
     }
 }
 

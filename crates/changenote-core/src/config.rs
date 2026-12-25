@@ -1,7 +1,7 @@
 //! Configuration models, validation, and release output paths.
 use crate::paths;
 use crate::patterns;
-use crate::patterns::FilePatterns;
+use crate::patterns::{FilePatternLists, FilePatterns};
 use crate::release;
 use crate::release::Release;
 use crate::sections;
@@ -30,21 +30,74 @@ pub struct Config {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ConfigFile {
+pub(crate) struct ConfigFile {
     #[serde(rename = "$schema")]
     schema: Option<String>,
-    packages: BTreeMap<String, PackageFile>,
-    #[serde(default, deserialize_with = "deserialize_optional_string")]
+    packages: BTreeMap<String, Object<PackageFile>>,
+    #[serde(default)]
+    check: Object<CheckSettings>,
+    #[serde(default)]
+    release: Object<ReleaseSettings>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    changelog: Option<Object<ChangelogConfig>>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
     base_branch: Option<String>,
-    #[serde(default)]
-    changed_file_patterns: FilePatterns,
-    #[serde(default)]
-    fixed: Vec<Vec<String>>,
-    #[serde(default)]
-    linked: Vec<Vec<String>>,
-    #[serde(default)]
-    ignore: Vec<String>,
-    changelog: Option<ChangelogConfig>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    changed_file_patterns: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    fixed: Option<Vec<Vec<String>>>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    linked: Option<Vec<Vec<String>>>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    ignore: Option<Vec<String>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CheckSettings {
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    base_ref: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    file_patterns: Option<Object<FilePatternLists>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReleaseSettings {
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    paused_packages: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
+    version_groups: Option<Vec<Object<VersionGroup>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
+enum VersionGroup {
+    Fixed { packages: Vec<String> },
+    Linked { packages: Vec<String> },
+}
+
+// Serde also accepts positional arrays for structs. Config sections must be JSON objects.
+#[derive(Default)]
+struct Object<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::{MapAccess, Visitor, value::MapAccessDeserializer};
+        struct ObjectVisitor<T>(std::marker::PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for ObjectVisitor<T> {
+            type Value = Object<T>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a configuration object")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(Object)
+            }
+        }
+        deserializer.deserialize_map(ObjectVisitor(std::marker::PhantomData))
+    }
 }
 
 #[derive(Deserialize)]
@@ -52,16 +105,10 @@ struct ConfigFile {
 struct PackageFile {
     path: PathBuf,
     version_file: PathBuf,
-    #[serde(default)]
-    version_outputs: Vec<PathBuf>,
-    #[serde(default, deserialize_with = "deserialize_optional_string")]
+    #[serde(default, alias = "version_outputs")]
+    additional_version_files: Vec<PathBuf>,
+    #[serde(default, deserialize_with = "deserialize_optional_value")]
     tag_prefix: Option<String>,
-}
-
-fn deserialize_optional_string<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> std::result::Result<Option<String>, D::Error> {
-    String::deserialize(deserializer).map(Some)
 }
 
 pub(crate) fn deserialize_optional_value<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
@@ -92,25 +139,78 @@ pub fn load_config(root: &Path) -> Result<Config> {
     Ok(load_release_config(root)?.config)
 }
 
-pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
-    use anyhow::Context;
+impl ConfigFile {
+    pub(crate) fn read(root: &Path) -> Result<Self> {
+        let path = paths::checked_path(root, Path::new(".changenote/config.json"))?;
+        let Object(file) = serde_json::from_str(&fs::read_to_string(path)?)?;
+        Ok(file)
+    }
 
-    let path = paths::checked_path(root, Path::new(".changenote/config.json"))?;
-    let file: ConfigFile = serde_json::from_str(&fs::read_to_string(path)?)?;
-    if let Some(changelog) = &file.changelog {
+    pub(crate) fn version_sources(&self) -> impl Iterator<Item = (&Path, &Path)> {
+        self.packages.values().flat_map(|Object(package)| {
+            std::iter::once(&package.version_file)
+                .chain(&package.additional_version_files)
+                .map(|file| (package.path.as_path(), file.as_path()))
+        })
+    }
+}
+
+pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
+    validate(root, ConfigFile::read(root)?)
+}
+
+fn resolve_settings(file: ConfigFile) -> Result<ReleaseConfig> {
+    let Object(check) = file.check;
+    ensure!(
+        check.base_ref.is_none() || file.base_branch.is_none(),
+        "use either check.base_ref or base_branch, not both"
+    );
+    let base_branch = check.base_ref.or(file.base_branch);
+    ensure!(
+        check.file_patterns.is_none() || file.changed_file_patterns.is_none(),
+        "use either check.file_patterns or changed_file_patterns, not both"
+    );
+    let changed_file_patterns = if let Some(Object(patterns)) = check.file_patterns {
+        patterns.compile()?
+    } else if let Some(legacy) = file.changed_file_patterns {
+        FilePatternLists::from_legacy(legacy).compile()?
+    } else {
+        FilePatterns::default()
+    };
+
+    let Object(release) = file.release;
+    ensure!(
+        release.paused_packages.is_none() || file.ignore.is_none(),
+        "use either release.paused_packages or ignore, not both"
+    );
+    let paused_packages = release.paused_packages.or(file.ignore).unwrap_or_default();
+    ensure!(
+        release.version_groups.is_none() || (file.fixed.is_none() && file.linked.is_none()),
+        "release.version_groups cannot be combined with fixed or linked"
+    );
+    let mut fixed = file.fixed.unwrap_or_default();
+    let mut linked = file.linked.unwrap_or_default();
+    for Object(group) in release.version_groups.unwrap_or_default() {
+        match group {
+            VersionGroup::Fixed { packages } => fixed.push(packages),
+            VersionGroup::Linked { packages } => linked.push(packages),
+        }
+    }
+    let changelog = file.changelog.map(|Object(config)| config);
+    if let Some(changelog) = &changelog {
         changelog.validate()?;
     }
-    if let Some(reference) = &file.base_branch {
+    if let Some(reference) = &base_branch {
         ensure!(
             !reference.is_empty()
                 && reference.trim() == reference
                 && !reference.chars().any(char::is_control),
-            "base_branch must be nonempty, trimmed, and contain no control characters"
+            "check.base_ref (base_branch) must be nonempty, trimmed, and contain no control characters"
         );
     }
     let mut packages = BTreeMap::new();
     let mut package_options = BTreeMap::new();
-    for (name, package) in file.packages {
+    for (name, Object(package)) in file.packages {
         packages.insert(
             name.clone(),
             Package {
@@ -121,7 +221,7 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
         package_options.insert(
             name,
             PackageOptions {
-                version_outputs: package.version_outputs,
+                version_outputs: package.additional_version_files,
                 tag_prefix: package.tag_prefix,
             },
         );
@@ -131,7 +231,7 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
         packages,
     };
     let fixed = patterns::expand_fixed(
-        &file.fixed,
+        &fixed,
         &config
             .packages
             .keys()
@@ -139,21 +239,21 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
             .collect::<Vec<_>>(),
     )?;
     let mut ignore = BTreeSet::new();
-    for name in file.ignore {
+    for name in paused_packages {
         ensure!(
             config.packages.contains_key(&name),
-            "unknown ignored package {name}"
+            "unknown package in release.paused_packages (ignore): {name}"
         );
         ensure!(
             ignore.insert(name.clone()),
-            "duplicate ignored package {name}"
+            "duplicate package in release.paused_packages (ignore): {name}"
         );
     }
     for group in &fixed {
         let paused = group.iter().filter(|name| ignore.contains(*name)).count();
         ensure!(
             paused == 0 || paused == group.len(),
-            "ignore cannot pause part of a fixed group"
+            "release.paused_packages (ignore) cannot pause part of a fixed group"
         );
     }
     let mut members = BTreeSet::new();
@@ -173,7 +273,7 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
             );
         }
     }
-    for group in &file.linked {
+    for group in &linked {
         ensure!(
             group.len() >= 2,
             "linked groups require at least two packages"
@@ -193,9 +293,25 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
         !config.packages.is_empty(),
         "config must contain at least one package"
     );
-    let write_changelogs = sections::enabled(file.changelog.as_ref());
+    Ok(ReleaseConfig {
+        config,
+        base_branch,
+        changed_file_patterns,
+        fixed,
+        linked,
+        ignore,
+        changelog,
+        package_options,
+    })
+}
+
+pub(crate) fn validate(root: &Path, file: ConfigFile) -> Result<ReleaseConfig> {
+    use anyhow::Context;
+
+    let settings = resolve_settings(file)?;
+    let write_changelogs = sections::enabled(settings.changelog.as_ref());
     let mut files = BTreeSet::new();
-    for (name, pkg) in &config.packages {
+    for (name, pkg) in &settings.config.packages {
         paths::safe_name(name)?;
         paths::relative(&pkg.path)?;
         paths::relative(&pkg.version_file)?;
@@ -239,7 +355,7 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
             );
         }
         let version = version_file::read_version(&file)?;
-        let options = &package_options[name];
+        let options = &settings.package_options[name];
         if let Some(prefix) = &options.tag_prefix {
             release::validate_tag(&format!("{prefix}{version}"))?;
         }
@@ -268,16 +384,7 @@ pub(crate) fn load_release_config(root: &Path) -> Result<ReleaseConfig> {
             );
         }
     }
-    Ok(ReleaseConfig {
-        config,
-        base_branch: file.base_branch,
-        changed_file_patterns: file.changed_file_patterns,
-        fixed,
-        linked: file.linked,
-        ignore,
-        changelog: file.changelog,
-        package_options,
-    })
+    Ok(settings)
 }
 
 /// Return checked absolute paths for every primary and additional release version file.

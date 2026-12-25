@@ -1,6 +1,7 @@
 # Configuration
 
 Configure packages in `.changenote/config.json`.
+Existing configurations still work. Before changing field names, see [Migrate to structured settings](#migrate-to-structured-settings).
 Start with the package paths below, then select the guide for your setup:
 
 | Configure | Guide |
@@ -95,7 +96,7 @@ For example, this SDK uses a Cargo manifest, a Node.js manifest, and a plain-tex
     "sdk": {
       "path": "packages/sdk",
       "version_file": "Cargo.toml",
-      "version_outputs": ["package.json", "VERSION"],
+      "additional_version_files": ["package.json", "VERSION"],
       "tag_prefix": "sdk/v"
     }
   }
@@ -110,7 +111,8 @@ such as `sdk/v1.2.3`, or an empty string for a bare `1.2.3` tag.
 Choose names that satisfy Git ref rules. Git cannot store both `v1.2.3` and `v1.2.3/child`.
 Do not edit committed release outputs or move existing tags.
 
-Upgrade CLI and Action pins together before using these fields.
+With [older tooling](#migrate-to-structured-settings), use `version_outputs` instead of `additional_version_files`.
+Do not set both names for the same package.
 
 ## Default tag names
 
@@ -134,4 +136,32 @@ To share a version baseline without releasing every member, see [linked groups](
 
 ## Pause package releases
 
-Before using `ignore`, review the [group and dependency constraints](version-groups.md#pause-package-releases).
+Before using `release.paused_packages`, review the [group and dependency constraints](version-groups.md#pause-package-releases).
+
+## Migrate to structured settings
+
+Migration is optional. The CLI accepts both formats with the same behavior.
+Keep the legacy forms until all tools that read the configuration support the new settings.
+For example, `changenote/action` at `01644bd` reads `version_outputs`, `linked`, `changelog.source_repository`, and the legacy `changelog.generator` values directly.
+Upgrading the CLI alone is not enough.
+
+1. Upgrade local and CI tools first. Verify the pinned Action and CLI together, including release replay.
+2. Run `changenote status` to record the current plan. Then edit `.changenote/config.json`. No format version is required.
+    - Migrate independent settings one at a time. For example, `check.base_ref` can coexist with `changed_file_patterns`.
+    - Use only one form per setting. The CLI rejects duplicates even if the values match or the arrays are empty.
+    - Move all `fixed` and `linked` groups together. Remove both legacy keys when you add `release.version_groups`.
+3. Run `changenote status` again and compare the plans.
+    - If you change check settings, also compare [note coverage](checks.md#cli-check) against the same base ref.
+
+| Legacy setting | Structured setting |
+| --- | --- |
+| `base_branch` | `check.base_ref` |
+| `changed_file_patterns` | [`check.file_patterns`](checks.md#file-patterns-for-note-checks): move exclusions to `exclude` and remove exactly one leading `!`. Put the other patterns in `include`. |
+| `ignore` | `release.paused_packages` |
+| `fixed` and `linked` | [`release.version_groups`](version-groups.md): one object per group, with the old key as `mode` and the group's array as `packages`. |
+| `packages.*.version_outputs` | `packages.*.additional_version_files` |
+| `changelog.source_repository` | `changelog.source_repository_url` |
+| `changelog.generator` string or array | [Generator object](changelogs.md#choose-a-generator): use the string as `type`, or set `type` to `"script"` and use the array as `command`. |
+
+To roll back, restore the legacy configuration **before** downgrading the CLI or Action.
+For a committed release, keep compatible tools to replay its historical configuration. Do not rewrite release history.

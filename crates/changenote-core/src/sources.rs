@@ -21,7 +21,7 @@ pub(crate) fn validate_repository(repository: &str) -> Result<()> {
                         .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
             })
             && !parts[1].ends_with(".git"),
-        "source_repository must be a canonical https://github.com/<owner>/<repo> URL"
+        "source_repository_url (source_repository) must be a canonical https://github.com/<owner>/<repo> URL"
     );
     Ok(())
 }

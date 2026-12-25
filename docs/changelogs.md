@@ -6,23 +6,24 @@ For insertion and extraction rules, see [Release behavior](releases.md#changelog
 
 ## Default output
 
-Omit `changelog.generator` or set it to `"native"` to group notes by their own bumps without a network lookup or script.
+Omit `changelog.generator` to group notes by their own bumps without a network lookup or script.
 See the [combined changelog](notes.md#combined-changelog-example) for an example.
 
 ## Choose a generator
 
 A generator supplies the Markdown body for each new version.
 Changenote controls the version, heading, insertion point, and file writes.
-Choose one generator for the project:
+Set `changelog.generator` to one of these objects. Do not add other fields.
 
-1. `"native"` (default): use built-in sections, templates, and optional [commit links](#automatic-commit-source-links).
-2. `"github"`: use the same sections and templates, but add [GitHub credits](#github-credits) instead of commit links.
-3. A command array: use a [custom script](#custom-script) to group, sort, or format the raw notes.
+1. `{ "type": "native" }` (default): use built-in sections, templates, and optional [commit links](#automatic-commit-source-links).
+2. `{ "type": "github" }`: use the same sections and templates, but add [GitHub credits](#github-credits) instead of commit links.
+3. `{ "type": "script", "command": ["node", "./scripts/changelog.mjs"] }`: use a [custom script](#custom-script) to format the raw notes.
 
 Only `version` generates bodies. It skips generation when output is disabled or no packages need a release.
 `status --include-note-sections` always shows the native preview offline.
 The default JSON from `status` and `version` contains the same original summaries, not generated bodies.
 
+With [older tooling](configuration.md#migrate-to-structured-settings), keep `"native"`, `"github"`, or the command array as the value of `generator`.
 Before using a new generator with GitHub Actions, pin a compatible Action SHA and the same exact CLI version in all release jobs.
 See [Release PR review](releases.md#release-pr-review) for the checks that change with the generator.
 
@@ -33,13 +34,14 @@ Add this setting to the existing configuration:
 ```json
 {
   "changelog": {
-    "generator": "github",
-    "source_repository": "https://github.com/owner/repo"
+    "generator": { "type": "github" },
+    "source_repository_url": "https://github.com/owner/repo"
   }
 }
 ```
 
-Set `source_repository` to the repository that contains the [note history](#automatic-commit-source-links).
+The GitHub generator requires `source_repository_url` or its legacy name `source_repository`, but not both.
+Use the repository that contains the [note history](#automatic-commit-source-links).
 In GitHub Actions, it must match `GITHUB_REPOSITORY`.
 Install GitHub CLI (`gh`) and set `GH_TOKEN` or `GITHUB_TOKEN` with read access to that repository and its PRs.
 Changenote uses `gh api graphql` on GitHub.com.
@@ -65,12 +67,16 @@ Changenote keeps manual credits even if they duplicate or contradict automatic o
 
 ### Custom script
 
-Set `generator` to a nonempty array of strings. The first string names the executable. The rest are arguments.
+A `script` generator requires a nonempty `command` array of strings. Other generators reject `command`.
+The first string names the executable. The rest are arguments.
 
 ```json
 {
   "changelog": {
-    "generator": ["node", "./scripts/changelog.mjs"]
+    "generator": {
+      "type": "script",
+      "command": ["node", "./scripts/changelog.mjs"]
+    }
   }
 }
 ```
@@ -111,7 +117,7 @@ Read one UTF-8 JSON object from stdin:
 }
 ```
 
-- `repository` is `source_repository` or `null`. Each note's `commits` contains full source commit SHAs or is empty without source tracking.
+- `repository` is the configured source repository URL or `null`. Each note's `commits` contains full source commit SHAs or is empty without source tracking.
 - Each direct note has its own bump and a type or `null`. Use UTF-8 note paths. Paths distinguish identical summaries.
 - A package released only because of a fixed group has an empty `notes` array.
 - Changenote still validates note types. It does not apply `sections` or `note_template` to the script's output.
@@ -193,13 +199,13 @@ Do not edit committed release batches.
 
 ## Automatic commit source links
 
-Set `changelog.source_repository` to track local Git history for each direct note.
+Set `changelog.source_repository_url` (legacy name: `changelog.source_repository`) to track local Git history for each direct note.
 With the native generator, this adds commit links:
 
 ```json
 {
   "changelog": {
-    "source_repository": "https://github.com/owner/repo"
+    "source_repository_url": "https://github.com/owner/repo"
   }
 }
 ```
@@ -216,7 +222,7 @@ The links identify commits that changed the note, not necessarily the complete i
 Keep verified PR links in the summary when useful. Several PR links can explain one change.
 
 Before enabling source links, pin the same exact compatible CLI version for generation, preview, and publication.
-To disable source tracking before versioning, select `native` and remove `source_repository`.
+To disable source tracking before versioning, select `native` and remove the source repository setting.
 For an existing release batch, keep compatible tooling and its historical configuration for replay; do not edit the generated tree.
 
 ## Changelog output controls and native templates

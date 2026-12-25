@@ -100,6 +100,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
+      - name: Check configuration schema against the CLI
+        run: uv run --no-project --with jsonschema==4.26.0 python -m unittest discover -s tests/schema -v
       - name: Check crate archive
         run: |
           uv run --no-project python scripts/package_crate.py package --locked -p changenote

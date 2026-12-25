@@ -104,6 +104,17 @@ class ReleaseRouting(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.classify()
 
+    def test_structured_version_sources_use_the_same_paths_and_reject_conflicts(self):
+        package = self.config["packages"]["changenote"]
+        package["additional_version_files"] = package.pop("version_outputs")
+        self.deleted = [b".changenote/fix.md"]
+        self.changed.clear()
+        self.entry = ""
+        self.assertEqual(self.classify()["release-commit"], RELEASE)
+        package["version_outputs"] = []
+        with self.assertRaisesRegex(ValueError, "only one"):
+            self.classify()
+
     def test_later_note_only_deletion_does_not_hide_the_release(self):
         self.deleted_after = [b".changenote/retracted.md"]
         self.assertEqual(self.classify()["release-commit"], RELEASE)

@@ -246,7 +246,7 @@ fn run(version: &'static str, skill: &str) -> Result<()> {
                     Cli::command()
                         .error(
                             ErrorKind::MissingRequiredArgument,
-                            "provide --since or configure base_branch",
+                            "provide --since or configure check.base_ref (base_branch)",
                         )
                         .exit()
                 }),

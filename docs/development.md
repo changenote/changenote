@@ -39,6 +39,12 @@ cargo build --locked --release
 cargo run --locked -p changenote -- status
 ```
 
+Check that the JSON Schema and CLI accept the same configuration examples and reject conflicting settings:
+
+```sh
+uv run --no-project --with jsonschema==4.26.0 python -m unittest discover -s tests/schema -v
+```
+
 For package-manager changes, install pnpm and Bun and run `cargo test --locked -p changenote-core --test lockfiles -- --show-output`.
 Check the output for `Skipping real pnpm test` and `Skipping real bun test`. Neither message can be present for a complete check.
 pnpm 12.21.0 and Bun 1.4.4 were verified. Bun must support `install --offline`.

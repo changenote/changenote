@@ -65,7 +65,7 @@ stays at `0.1.0`.
 - Use a [fixed group](version-groups.md#fixed-version-groups) to release `cli` and `helper` together.
   Use a [linked group](version-groups.md#linked-version-groups) to share a baseline without releasing both.
 - To use tags such as `cli/v1.2.1`, set `"tag_prefix": "cli/v"` in the `cli` entry.
-- To update an existing `VERSION` alongside `package.blood`, add `"version_outputs": ["VERSION"]` to that package.
+- To update an existing `VERSION` alongside `package.blood`, add `"additional_version_files": ["VERSION"]` to that package.
   You can also use `package.blood` as an [additional output](configuration.md#additional-version-files-and-tag-prefixes).
   All files for the package must start at the same version.
 
