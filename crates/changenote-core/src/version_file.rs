@@ -1,12 +1,12 @@
-use crate::blood_manifest;
 use crate::gradle_properties::GradleProperties;
 use crate::json_value::{self, JsonValue};
+use crate::{blood_manifest, lakefile};
 use anyhow::{Context, Result, ensure};
 use semver::Version;
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
-use toml_edit::{DocumentMut, Value};
+use toml_edit::{Document, Value};
 
 // Known filenames and the xcconfig extension select fields. Other files remain plain text.
 enum VersionFile {
@@ -18,7 +18,7 @@ enum VersionFile {
         span: Range<usize>,
     },
     Toml {
-        document: DocumentMut,
+        document: Document<String>,
         version_path: &'static [&'static str],
     },
     Literal {
@@ -41,6 +41,14 @@ impl VersionFile {
             Some("workspace.blood") => anyhow::bail!(
                 "workspace.blood is not a version source; use the member's package.blood"
             ),
+            Some("lakefile.lean") => {
+                let span = lakefile::version_span(&content).context(
+                    "expected one literal Lake package version, e.g. version := v!\"0.1.0\"",
+                )?;
+                let version = stable_version(&content[span.clone()])
+                    .context("Lake package version must be stable SemVer")?;
+                return Ok((Self::Literal { content, span }, version));
+            }
             Some("gradle.properties") => Self::Gradle(GradleProperties::parse(content.clone())?),
             Some("package.json") => Self::Json {
                 document: serde_json::from_str(&content)?,
@@ -48,7 +56,7 @@ impl VersionFile {
                 content: content.clone(),
             },
             Some(name @ ("Cargo.toml" | "pyproject.toml" | "lakefile.toml")) => {
-                let document = content.parse::<DocumentMut>()?;
+                let document = content.parse::<Document<String>>()?;
                 let version_path: &'static [&'static str] = if name == "Cargo.toml" {
                     &["package", "version"]
                 } else if name == "lakefile.toml" {
@@ -214,9 +222,17 @@ pub(crate) fn version_content(path: &Path, version: &Version, legacy: bool) -> R
             }
         }
         VersionFile::Toml {
-            mut document,
+            document,
             version_path,
         } => {
+            // Serializing the whole document normalizes CRLF and adds a final newline.
+            if !legacy && path.ends_with("lakefile.toml") {
+                let span = document["version"].span().context("missing version span")?;
+                let mut content = document.raw().to_owned();
+                content.replace_range(span, &format!("\"{version}\""));
+                return Ok(content);
+            }
+            let mut document = document.into_mut();
             let value = version_path
                 .iter()
                 .try_fold(document.as_item_mut(), |item, key| item.get_mut(key))

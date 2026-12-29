@@ -1,11 +1,12 @@
 # Release Lean 4 packages
 
-Use `lakefile.toml` or a separate plain-text `VERSION` file as the package
-release version source.
+Use the package's existing `lakefile.toml` or `lakefile.lean` as its release
+version source. Set the version explicitly, even for Lake's default of `0.0.0`.
+Changenote does not run Lean or Lake.
 
 ## Use a TOML Lake configuration
 
-Set the top-level `version` explicitly, even if you use Lake's default of `0.0.0`:
+Set the top-level `version`:
 
 ```toml
 name = "my_package"
@@ -16,34 +17,55 @@ defaultTargets = ["MyPackage"]
 name = "MyPackage"
 ```
 
-From the consumer repository root, adopt this file:
+From the repository root, run:
 
 ```sh
-changenote init --name my-package --version-file lakefile.toml
+changenote init --name my-package \
+  --version-file lakefile.toml
 ```
 
-For a nested package, use
-`changenote init --name my-package --version-file packages/my-package/lakefile.toml`.
-For an existing monorepo configuration, add the package with its
-repository-relative `path` and package-relative `version_file` instead.
-A `lakefile.toml` can also be an
-[additional version output](configuration.md#additional-version-files-and-tag-prefixes).
+When you update the version, Changenote writes the new value in double quotes.
+It keeps the rest of the file, including comments, line endings, and dependency versions.
 
 ## Use a Lean Lake configuration
 
-For a package with a `lakefile.lean` but no explicit package version,
-create a separate release version source:
+In `lakefile.lean`, put a literal version in the `package` declaration:
 
-```sh
-changenote init --name my-package --version 1.2.3
+```lean
+import Lake
+open Lake DSL
+
+package "my-package" where
+  version := v!"1.2.3"
+
+@[default_target]
+lean_lib MyPackage
 ```
 
-If `VERSION` already exists, adopt it with
-`changenote init --name my-package --version-file VERSION` instead.
+From the repository root, run:
 
-Do not configure `lakefile.lean` as a version file or additional output.
-If it contains an explicit package version, keep it consistent separately or
-use a TOML configuration for automatic updates.
+```sh
+changenote init --name my-package \
+  --version-file lakefile.lean
+```
+
+Use a single, unconditional `package` command at the start of a line.
+Indent the fields after `where` or enclose them in braces. Set `version`
+exactly once with a stable version such as `v!"1.2.3"`.
+
+Changenote replaces only the version text inside the quotes. It does not
+evaluate expressions or insert missing fields. If you compute the version
+or use a conditional package declaration, use a separate
+[version source](version-files.md) instead.
+
+## Configure nested packages and outputs
+
+For a nested package, pass the repository-relative file path to `init`,
+for example `--version-file packages/my-package/lakefile.toml`.
+In an existing monorepo configuration, set the repository-relative `path`
+and package-relative `version_file` instead. Each package can use a different
+Lake format. Both formats also work in
+[`additional_version_files`](configuration.md#additional-version-files-and-tag-prefixes).
 
 ## Review package versions and tags
 
@@ -74,7 +96,7 @@ and matching Lake `versionTags` when needed.
 - Run the project's Lean tests separately with its selected toolchain.
 - Use a compatible CLI version for both release generation and replay.
 
-The local integration test was verified with Lean 4.35.0 and its bundled Lake.
+See the [local integration test](development.md#rust-checks) for verified Lean and Lake versions.
 Verify Reservoir indexing, remote publication, and hosted GitHub Actions separately.
 
 References:

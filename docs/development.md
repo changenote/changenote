@@ -63,11 +63,14 @@ Poetry 2.5.1 was verified. Check that the output does not contain
 With Lean and Lake installed, run:
 
 ```sh
-cargo test --locked -p changenote-core --test manifest_versions real_lake -- --show-output
+cargo test --locked -p changenote-core \
+  --test manifest_versions real_lake \
+  -- --show-output
 ```
 
-Lean 4.35.0 and its bundled Lake were verified. Check that the output does not
-contain `Skipping real Lake test`.
+The test loads both `lakefile.toml` and `lakefile.lean` after a version update.
+Lean 4.35.0, 4.37.1, and 4.38.0-rc2 were verified with their bundled Lake versions.
+Check that the output does not contain `Skipping real Lake test`.
 
 With Blood 0.0.22 in `PATH`, run:
 

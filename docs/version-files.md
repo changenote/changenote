@@ -18,7 +18,7 @@ If your manifest inherits or computes the version, use a plain-text
 | Rust | Set `package.version` in the package's `Cargo.toml`. |
 | Node.js | Set the top-level `version` in `package.json`. |
 | [Blood](blood.md) | Set the top-level `Package.version` in `package.blood` to an explicit string literal. |
-| Lean 4 | Set `version` in `lakefile.toml` or use `VERSION` with `lakefile.lean`. |
+| [Lean 4](lean.md) | Set the top-level `version` in `lakefile.toml` or `version := v!"1.2.3"` in the `package` declaration of `lakefile.lean`. |
 
 ## File preservation
 

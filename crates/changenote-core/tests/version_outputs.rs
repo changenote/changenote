@@ -12,7 +12,7 @@ fn fixture(outputs: Value) -> TempDir {
     fs::write(
         dir.path().join(".changenote/config.json"),
         json!({"packages": {
-            "pkg": {"path": ".", "version_file": "VERSION", "version_outputs": outputs}
+            "pkg": {"path": ".", "version_file": "VERSION", "additional_version_files": outputs}
         }})
         .to_string(),
     )
@@ -36,7 +36,8 @@ fn updates_all_formats_without_a_saved_batch() {
         "Cargo.toml",
         "pyproject.toml",
         "package.json",
-        "lakefile.toml"
+        "lakefile.toml",
+        "lib/lakefile.lean"
     ]));
     let root = dir.path();
     fs::write(
@@ -56,6 +57,9 @@ fn updates_all_formats_without_a_saved_batch() {
     .unwrap();
     fs::write(root.join("lakefile.toml"), "version = '1.2.3' # keep\n")
         .expect("write Lake version output");
+    fs::create_dir(root.join("lib")).unwrap();
+    let lean = "package «my-lib» where\n  version := v!\"1.2.3\" -- keep\n";
+    fs::write(root.join("lib/lakefile.lean"), lean).unwrap();
     let before = read(root, "package.json");
     let plan = changenote::status(root).unwrap();
     assert_eq!(plan[0].tag, "v1.2.4");
@@ -64,6 +68,10 @@ fn updates_all_formats_without_a_saved_batch() {
     assert_eq!(read(root, "VERSION"), "1.2.4\n");
     assert_eq!(read(root, "extra"), "1.2.4\n");
     assert_eq!(read(root, "lakefile.toml"), "version = \"1.2.4\" # keep\n");
+    assert_eq!(
+        read(root, "lib/lakefile.lean"),
+        lean.replace("1.2.3", "1.2.4")
+    );
     assert_eq!(
         read(root, "Cargo.toml"),
         "[package]\nversion = \"1.2.4\" # keep\n"
@@ -76,6 +84,43 @@ fn updates_all_formats_without_a_saved_batch() {
     assert!(!root.join(".changenote/releases.json").exists());
     assert!(changenote::version(root).unwrap().is_empty());
     assert!(!root.join(".changenote/releases.json").exists());
+}
+
+#[test]
+fn invalid_lake_output_leaves_the_entire_release_unchanged() {
+    for (toml, lean, invalid) in [
+        ("9.0.0", r#"v!"1.2.3""#, "lakefile.toml"),
+        ("1.2.3", r#"v!"9.0.0""#, "lakefile.lean"),
+        ("1.2.3", "computed", "lakefile.lean"),
+    ] {
+        let dir = fixture(json!(["extra", "lakefile.toml", "lib/lakefile.lean"]));
+        let root = dir.path();
+        fs::create_dir(root.join("lib")).unwrap();
+        fs::write(root.join("lakefile.toml"), format!("version = '{toml}'\n")).unwrap();
+        fs::write(
+            root.join("lib/lakefile.lean"),
+            format!("package pkg where\n  version := {lean}\n"),
+        )
+        .unwrap();
+        let snapshot = || {
+            [
+                "VERSION",
+                "extra",
+                "lakefile.toml",
+                "lib/lakefile.lean",
+                ".changenote/change.md",
+                ".changenote/config.json",
+            ]
+            .map(|path| read(root, path))
+        };
+        let before = snapshot();
+        for action in [changenote::status, changenote::version] {
+            let error = action(root).unwrap_err();
+            assert!(error.to_string().contains(invalid), "{error:#}");
+            assert_eq!(snapshot(), before);
+            assert!(!root.join("CHANGELOG.md").exists());
+        }
+    }
 }
 
 fn blood_outputs(outputs: Value, manifest: &str) -> TempDir {
