@@ -39,9 +39,14 @@ pub(crate) fn version_span(source: &str) -> Result<Range<usize>> {
             .collect(),
         _ => bail!("expected a package configuration with 'where' or braces"),
     };
+    // A trailing `where` starts local definitions only after the closing brace.
+    ensure!(
+        !fields.iter().any(|t| t.text == "where"),
+        "ambiguous 'where' in package fields"
+    );
     let indent = fields.first().context("missing package version")?.column;
     ensure!(
-        fields.iter().all(|t| t.column >= indent),
+        (header.text == "{" || indent > 0) && fields.iter().all(|t| t.column >= indent),
         "ambiguous package field indentation"
     );
     let mut span = None;
@@ -51,7 +56,13 @@ pub(crate) fn version_span(source: &str) -> Result<Range<usize>> {
             bail!("expected a package field assignment");
         };
         ensure!(assign.text == ":=", "expected ':=' after {}", key.text);
-        if !matches!(key.text, "version" | "«version»") {
+        if !key.is_version() {
+            ensure!(
+                !field
+                    .windows(2)
+                    .any(|w| w[0].is_version() && w[1].text == ":="),
+                "ambiguous package version assignment"
+            );
             continue;
         }
         ensure!(span.is_none(), "duplicate package version");
@@ -73,20 +84,48 @@ fn conditional_package(prefix: &[Token<'_>]) -> bool {
     {
         return false;
     }
-    // Attributes belong to the command that follows them, not the previous command.
-    let mut top = prefix.iter().rev().filter(|t| t.depth == 0).map(|t| t.text);
-    let mut last = top.next();
-    while last == Some("[") && top.next() == Some("@") {
-        last = top.next();
+    // A Lake `then do` block at column zero extends to its matching `else`.
+    // Nested conditionals must not close the outer block.
+    let mut guards = 0;
+    for (i, token) in prefix.iter().enumerate().filter(|(_, t)| t.depth == 0) {
+        if guards > 0 {
+            match token.text {
+                "if" => guards += 1,
+                "else" => guards -= 1,
+                _ => (),
+            }
+        }
+        if guards == 0
+            && matches!(token.text, "then" | "else")
+            && let [next, first, ..] = &prefix[i + 1..]
+            && next.text == "do"
+            && first.column == 0
+        {
+            guards = 1;
+        }
     }
-    // A Lake `then do` or `else do` block can start and continue at column zero.
-    matches!(last, Some("then" | "else" | "do" | "in"))
-        || prefix.windows(3).any(|w| {
-            w[0].depth == 0
-                && matches!(w[0].text, "then" | "else")
-                && w[1].text == "do"
-                && w[2].column == 0
-        })
+    if guards > 0 {
+        return true;
+    }
+    // Walk back through attributes and scoped commands such as `open Lean in`.
+    let mut top = prefix.iter().rev().filter(|t| t.depth == 0).peekable();
+    while let Some(token) = top.next() {
+        match token.text {
+            "then" | "else" | "do" => return true,
+            "[" if top.next_if(|t| t.text == "@").is_some() => (),
+            "in" => {
+                while let Some(t) =
+                    top.next_if(|t| !matches!(t.text, "then" | "else" | "do" | "in"))
+                {
+                    if t.column == 0 {
+                        break;
+                    }
+                }
+            }
+            _ => break,
+        }
+    }
+    false
 }
 
 struct Token<'a> {
@@ -97,9 +136,14 @@ struct Token<'a> {
 }
 
 impl Token<'_> {
-    // A dedented operator can still be part of the preceding field's value.
+    fn is_version(&self) -> bool {
+        matches!(self.text, "version" | "«version»")
+    }
+
+    // A dedented operator or version assignment is not a new command.
     fn starts_command(&self) -> bool {
         self.column == 0
+            && !self.is_version()
             && self
                 .text
                 .starts_with(|c: char| c.is_alphabetic() || matches!(c, '@' | '#'))
@@ -264,6 +308,8 @@ def other := { version := v!"0.0.6" }
     fn handles_lake_package_layouts() {
         for source in [
             "open Lake DSL in\npackage pkg where version := v!\"1.2.3\"",
+            "meta if false then\n  #check Nat\nopen Lean in\npackage pkg where\n  version := v!\"1.2.3\"",
+            "meta if false then do\n#check Nat\nelse #check Int\npackage pkg where version := v!\"1.2.3\"",
             r#"package "a-b" where version := v!"1.2.3""#,
             r#"package Acme.«my-pkg» where version := v!"1.2.3""#,
             r#"package «my-org».Pkg where version := v!"1.2.3""#,
@@ -285,11 +331,16 @@ def other := { version := v!"0.0.6" }
             "package pkg where\n  version := v!\"{major}.2.3\"",
             "package pkg where\n  version := v!\"1.2.3\"\n|> fun (_ : StdVer) => v!\"2.0.0\"",
             "package pkg where\n  version := v!\"1.2.3\"\n  «version» := v!\"1.2.4\"",
+            "package pkg where\n  version := v!\"1.2.3\"\n  description := \"pkg\"\n    «version» := v!\"2.0.0\"",
+            "package pkg where\n  version := v!\"1.2.3\"\nversion := v!\"2.0.0\"",
+            "package pkg {\n  version := v!\"1.2.3\"\n  description := \"pkg\" where\n  other := \"value\"\n}",
             "package pkg { version := v!\"1.2.3\"; version := v!\"1.2.4\" }",
             "package a where version := v!\"1.2.3\"\npackage b",
             "meta if true then\npackage dev where version := v!\"1.2.3\"",
             "meta if false then do\npackage dev where version := v!\"1.2.3\"",
+            "meta if false then do\nmeta if true then #check Nat else #check Int\npackage dev where version := v!\"1.2.3\"",
             "meta if false then\nopen Lean in\npackage dev where version := v!\"1.2.3\"",
+            "meta if false then\nset_option autoImplicit false in\nopen Lean in\npackage dev where version := v!\"1.2.3\"",
             "meta if false then\npackage dev where version := v!\"1.2.3\"\nelse package prod where version := v!\"4.5.6\"",
             "package pkg where\n  description := toString (version : StdVer) where\n  version := v!\"1.2.3\"",
             "package pkg where\n    description := \"pkg\"\n  def other : PackageConfig `a `a where\n    version := v!\"1.2.3\"",

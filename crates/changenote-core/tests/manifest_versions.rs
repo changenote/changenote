@@ -364,6 +364,14 @@ fn rejects_invalid_or_indirect_manifest_versions_without_writes() {
             "lakefile.lean",
             "package pkg where\n  version := v!\"{major}.2.3\"",
         ),
+        (
+            "lakefile.lean",
+            "package pkg {\n  description := toString (version : StdVer) where\n  version := v!\"1.2.3\"\n}",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3\"\n  description := \"pkg\"\n    version := v!\"2.0.0\"",
+        ),
         ("lakefile.toml", "name = 'pkg'\n"),
         ("lakefile.toml", "[package]\nversion = '1.2.3'\n"),
         ("lakefile.toml", "[[require]]\nversion = '1.2.3'\n"),
@@ -586,6 +594,10 @@ package "my-pkg" where
     check_lake_version(
         "lakefile.lean",
         "import Lake\nopen Lake DSL\npackage Acme.«my-pkg» { version := v!\"1.2.3\" }\n",
+    );
+    check_lake_version(
+        "lakefile.lean",
+        "import Lake\nopen Lake DSL\nmeta if false then\n  #check Nat\nopen Lean in\npackage pkg where\n  version := v!\"1.2.3\"\n",
     );
 }
 
