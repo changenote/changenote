@@ -56,9 +56,33 @@ class Metadata(unittest.TestCase):
     def test_docs_limits_deployment_permissions_to_the_job(self):
         docs = read_yaml(ROOT / ".github/workflows/docs.yml")
         self.assertEqual(docs["permissions"], {"contents": "read"})
+        self.assertNotIn("permissions", docs["jobs"]["build"])
         self.assertEqual(docs["jobs"]["deploy"]["permissions"], {
-            "contents": "read", "pages": "write", "id-token": "write",
+            "pages": "write", "id-token": "write",
         })
+
+    def test_docs_reuses_the_build_artifact_on_deploy_retries(self):
+        jobs = read_yaml(ROOT / ".github/workflows/docs.yml")["jobs"]
+        build = jobs["build"]
+        deploy = jobs["deploy"]
+        self.assertEqual(deploy["needs"], "build")
+        self.assertEqual(
+            build["env"]["PAGES_ARTIFACT"], "github-pages-${{ github.run_attempt }}"
+        )
+        self.assertEqual(build["outputs"]["artifact_name"], "${{ env.PAGES_ARTIFACT }}")
+        uploads = [
+            (job, step["with"]["name"])
+            for job, config in jobs.items()
+            for step in config["steps"]
+            if step.get("uses", "").startswith("actions/upload-pages-artifact@")
+        ]
+        self.assertEqual(uploads, [("build", build["outputs"]["artifact_name"])])
+        deployments = [
+            step["with"]["artifact_name"]
+            for step in deploy["steps"]
+            if step.get("uses", "").startswith("actions/deploy-pages@")
+        ]
+        self.assertEqual(deployments, ["${{ needs.build.outputs.artifact_name }}"])
 
     def test_linux_jobs_install_stable_rust_with_rustup(self):
         for workflow, names in (
