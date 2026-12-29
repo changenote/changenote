@@ -48,9 +48,6 @@ jobs:
     concurrency:
       group: changenote-release-pr-main
       cancel-in-progress: false
-    permissions:
-      contents: write # Create the release branch and commit version changes.
-      pull-requests: write # Open and update the managed Release PR.
     if: github.ref == 'refs/heads/main' && needs.route.outputs.manage-pr == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -70,6 +67,7 @@ jobs:
           echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
       - uses: changenote/action/manage-pr@ea79339c2c4d70b5be81251aea922b487c6b496c # v0.5.0
         with:
+          github-token: ${{ secrets.PAT_TOKEN }}
           base-branch: main
           cli-path: ${{ github.workspace }}/target/release/changenote
 
