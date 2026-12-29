@@ -65,6 +65,10 @@ fn init_adopts_existing_sources_without_changing_bytes() {
         ),
         ("lakefile.toml", "# Lake\nname = 'pkg'\nversion = '1.2.3'\n"),
         (
+            "packages/lean/lakefile.lean",
+            "package «my-pkg» where\n  version := v!\"1.2.3\"\n",
+        ),
+        (
             "packages/lean/lakefile.toml",
             "version = \"1.2.3\" # keep\n",
         ),
@@ -126,8 +130,13 @@ fn init_adopts_existing_sources_without_changing_bytes() {
 }
 
 #[test]
-fn invalid_blood_init_reports_the_source_and_writes_nothing() {
+fn invalid_manifest_init_reports_the_source_and_writes_nothing() {
     for (path, content, reason) in [
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := computed\n",
+            "version := v!\"0.1.0\"",
+        ),
         (
             "package.blood",
             r#"Package { name: "pkg", toolchain: "1.2.3" }"#,

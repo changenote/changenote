@@ -89,6 +89,12 @@ fn rejects_duplicate_version_and_non_json_without_writes() {
 fn reads_and_updates_manifest_versions() {
     for (filename, before, after) in [
         ("other.blood", "1.2.3\n", "1.3.0\n"),
+        ("other.lean", "1.2.3\n", "1.3.0\n"),
+        (
+            "lakefile.lean",
+            "package \"my-pkg\" where\r\n  version := v!\"1.2.3\" -- keep 1.2.3\r\n",
+            "package \"my-pkg\" where\r\n  version := v!\"1.3.0\" -- keep 1.2.3\r\n",
+        ),
         (
             "package.blood",
             ".Package { name: \"pkg\", version: (\"\"\"\r\n    1.2.\\x33\r\n    \"\"\") }",
@@ -157,6 +163,32 @@ fn reads_and_updates_manifest_versions() {
         );
         assert!(!dir.path().join(".changenote/change.md").exists());
         assert!(changenote::version(dir.path()).unwrap().is_empty());
+    }
+}
+
+#[test]
+fn lake_preserves_bytes_outside_the_package_version() {
+    for (filename, source) in [
+        (
+            "lakefile.toml",
+            "# 版本 1.2.3\nname = 'pkg'\nversion = \"TARGET\" # keep\n\n[[require]]\nname = 'other'\nversion = '1.2.3'",
+        ),
+        (
+            "lakefile.lean",
+            "package «測試» where\n  -- 版本 1.2.3\n  version := v!\"TARGET\" -- keep\n\nrequire other from git \"https://example.org/other\" @ \"1.2.3\"",
+        ),
+    ] {
+        for newline in ["\n", "\r\n"] {
+            let source = source.replace('\n', newline);
+            let dir = project(filename, &source.replace("TARGET", "1.2.3"));
+            note(dir.path());
+            changenote::version(dir.path()).unwrap();
+            assert_eq!(
+                fs::read(dir.path().join(filename)).unwrap(),
+                source.replace("TARGET", "1.3.0").as_bytes(),
+                "{filename} with {newline:?}"
+            );
+        }
     }
 }
 
@@ -289,6 +321,49 @@ fn rejects_invalid_or_indirect_manifest_versions_without_writes() {
         ("package.blood", r#"Package { version: "01.2.3" }"#),
         ("package.blood", r#"Package { version: "1.2.3-rc.1" }"#),
         ("package.blood", r#"Package { version: "1.2.3+build" }"#),
+        ("lakefile.lean", "1.2.3\n"),
+        (
+            "lakefile.lean",
+            "package pkg where\n  testDriver := \"test\"\n",
+        ),
+        ("lakefile.lean", "package pkg where\n  version := computed"),
+        ("lakefile.lean", "package pkg where\n  version := \"1.2.3\""),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"01.2.3\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3-rc.1\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3+build\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3\"\n  version := v!\"1.2.3\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3\" |>.toString",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  description := toString (version : StdVer) where\n  version := v!\"1.2.3\"",
+        ),
+        (
+            "lakefile.lean",
+            "meta if false then do\n#check Nat\npackage pkg where\n  version := v!\"1.2.3\"",
+        ),
+        (
+            "lakefile.lean",
+            "meta if true then\n@[deprecated \"old\"]\npackage pkg where version := v!\"1.2.3\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"{major}.2.3\"",
+        ),
         ("lakefile.toml", "name = 'pkg'\n"),
         ("lakefile.toml", "[package]\nversion = '1.2.3'\n"),
         ("lakefile.toml", "[[require]]\nversion = '1.2.3'\n"),
@@ -487,9 +562,7 @@ fn real_blood_accepts_updated_single_package_and_workspace_versions() {
 
 #[test]
 fn real_lake_accepts_updated_package_version() {
-    use std::process::Command;
-
-    if !Command::new("lake")
+    if !std::process::Command::new("lake")
         .arg("--version")
         .output()
         .is_ok_and(|output| output.status.success())
@@ -497,10 +570,30 @@ fn real_lake_accepts_updated_package_version() {
         eprintln!("Skipping real Lake test: tool not installed");
         return;
     }
-    let dir = project("lakefile.toml", "name = 'pkg'\nversion = '1.2.3'\n");
+    check_lake_version("lakefile.toml", "name = 'pkg'\nversion = '1.2.3'\n");
+    check_lake_version(
+        "lakefile.lean",
+        r#"import Lake
+open Lake DSL
+
+package "my-pkg" where
+  versionTags := #["v1.2.3"]
+  version := v!"1.2.3"
+  description := toString (version : StdVer) where
+  version := v!"0.0.1"
+"#,
+    );
+    check_lake_version(
+        "lakefile.lean",
+        "import Lake\nopen Lake DSL\npackage Acme.«my-pkg» { version := v!\"1.2.3\" }\n",
+    );
+}
+
+fn check_lake_version(filename: &str, content: &str) {
+    let dir = project(filename, content);
     note(dir.path());
     changenote::version(dir.path()).expect("update Lake package version");
-    let output = Command::new("lake")
+    let output = std::process::Command::new("lake")
         .current_dir(dir.path())
         .args(["translate-config", "toml", "normalized.toml"])
         .output()
@@ -519,6 +612,7 @@ fn real_lake_accepts_updated_package_version() {
 
 #[test]
 fn mixed_language_monorepo_updates_only_noted_packages() {
+    let native = "package native where\n  version := v!\"1.2.3\" -- keep\n";
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join(".changenote")).unwrap();
     let mut packages = Map::new();
@@ -527,6 +621,7 @@ fn mixed_language_monorepo_updates_only_noted_packages() {
         ("rust", "Cargo.toml", "[package]\nversion = '0.1.0'\n"),
         ("node", "package.json", "{\"version\":\"0.1.0\"}\n"),
         ("lean", "lakefile.toml", "name = 'pkg'\nversion = '0.1.0'\n"),
+        ("native", "lakefile.lean", native),
         (
             "blood",
             "package.blood",
@@ -582,4 +677,26 @@ fn mixed_language_monorepo_updates_only_noted_packages() {
         "{\"version\":\"0.1.0\"}\n"
     );
     assert!(!dir.path().join("rust/CHANGELOG.md").exists());
+    let lean = dir.path().join("native/lakefile.lean");
+    assert_eq!(fs::read(&lean).unwrap(), native.as_bytes());
+    assert!(!dir.path().join("native/CHANGELOG.md").exists());
+
+    let toml = dir.path().join("lean/lakefile.toml");
+    let before = fs::read(&toml).unwrap();
+    changenote::add(
+        dir.path(),
+        "feature",
+        vec!["native".into()],
+        Bump::Minor,
+        "Add API",
+    )
+    .unwrap();
+    let releases = changenote::version(dir.path()).unwrap();
+    assert_eq!(releases.len(), 1);
+    assert_eq!(releases[0].tag, "changenote/native@v1.3.0");
+    assert_eq!(
+        fs::read_to_string(lean).unwrap(),
+        native.replace("1.2.3", "1.3.0")
+    );
+    assert_eq!(fs::read(toml).unwrap(), before);
 }

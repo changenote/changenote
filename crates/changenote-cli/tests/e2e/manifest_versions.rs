@@ -119,65 +119,51 @@ fn init_adopts_poetry_and_releases_without_a_package_manager() {
 
 #[test]
 fn lake_release_needs_no_runtime_and_preserves_toolchain_and_dependencies() {
-    let dir = tempfile::tempdir().expect("create Lake test directory");
-    let before = "# Lake\nname = 'pkg'\nversion = \"1.2.3\" # release\n\n[[require]]\nname = 'other'\nversion = '1.2.3'\n";
-    fs::write(dir.path().join("lakefile.toml"), before).expect("write Lake configuration");
-    let sentinels = [
-        ("lean-toolchain", "leanprover/lean4:v4.35.0\n"),
+    for (filename, source) in [
         (
-            "lake-manifest.json",
-            "{\"version\":\"1.3.0\",\"packages\":[]}\n",
+            "lakefile.toml",
+            "# Lake\nname = 'pkg'\nversion = \"0.1.0\" # release\n\n[[require]]\nname = 'other'\nversion = '0.1.0'\n",
         ),
-    ];
-    for (path, content) in sentinels {
-        fs::write(dir.path().join(path), content).expect("write Lake sentinel");
-    }
-    let empty_path = dir.path().join("bin");
-    fs::create_dir(&empty_path).expect("create empty PATH directory");
-    for args in [
-        vec!["init", "--name", "pkg", "--version-file", "lakefile.toml"],
-        vec![
-            "add",
-            "change",
-            "--package",
-            "pkg",
-            "--bump",
-            "minor",
-            "--message",
-            "New feature",
-        ],
-        vec!["status"],
-        vec!["doctor"],
-        vec!["version"],
+        (
+            "lakefile.lean",
+            "import Lake\nopen Lake DSL\npackage pkg where\n  version := v!\"0.1.0\" -- release\n\nrequire other from git \"https://example.org/other\" @ \"0.1.0\"\n",
+        ),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_changenote"))
-            .current_dir(dir.path())
-            .env("PATH", &empty_path)
-            .args(&args)
-            .output()
-            .expect("run changenote without Lean or Lake");
-        assert!(
-            output.status.success(),
-            "changenote {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert_eq!(
-            fs::read_to_string(dir.path().join("lakefile.toml")).expect("read Lake configuration"),
-            if args == ["version"] {
-                before.replacen("\"1.2.3\"", "\"1.3.0\"", 1)
-            } else {
-                before.to_owned()
-            }
-        );
-        for (path, content) in sentinels {
-            assert_eq!(
-                fs::read_to_string(dir.path().join(path)).expect("read Lake sentinel"),
-                content
+        for prefix in ["", "packages/pkg/"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            let manifest = format!("{prefix}{filename}");
+            write(root, &manifest, source);
+            write(
+                root,
+                &format!("{prefix}lean-toolchain"),
+                "leanprover/lean4:v4.35.0\n",
             );
+            write(
+                root,
+                &format!("{prefix}lake-manifest.json"),
+                "{\"version\":\"1.3.0\",\"packages\":[]}\n",
+            );
+            let mut expected = snapshot(root);
+            let empty = tempfile::tempdir().unwrap();
+            let init = ["init", "--name", "pkg", "--version-file", &manifest];
+            stdout(cli(root, Some(empty.path()), &init));
+            let config = ".changenote/config.json";
+            expected.insert(config.into(), fs::read(root.join(config)).unwrap());
+            assert_eq!(snapshot(root), expected);
+
+            release_without_tools(root, "pkg", "minor", "0.2.0", "v0.2.0");
+            expected.insert(
+                manifest.into(),
+                source.replacen("0.1.0", "0.2.0", 1).into_bytes(),
+            );
+            expected.insert(
+                format!("{prefix}CHANGELOG.md").into(),
+                b"## 0.2.0\n\n### Minor Changes\n\n- Update command.\n\n".to_vec(),
+            );
+            assert_eq!(snapshot(root), expected);
         }
     }
-    assert!(!dir.path().join("VERSION").exists());
-    assert!(!dir.path().join(".changenote/change.md").exists());
 }
 
 fn release_without_tools(root: &Path, package: &str, bump: &str, version: &str, tag: &str) {

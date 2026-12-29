@@ -32,7 +32,7 @@ Inspired by [Changesets](https://github.com/changesets/changesets).
    ```
 
 Before releasing, check the [Git and package manager prerequisites](https://github.com/changenote/changenote/blob/main/docs/installation.md#release-prerequisites).
-Projects with `lakefile.lean` can use a separate `VERSION` file.
+[Lean 4 packages](https://github.com/changenote/changenote/blob/main/docs/lean.md) can use an explicit version in `lakefile.toml` or `lakefile.lean`.
 
 For Python wheels and `uvx` usage, see the [Python distribution guide](https://github.com/changenote/changenote/blob/main/python/README.md).
 

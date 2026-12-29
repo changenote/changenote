@@ -9,6 +9,7 @@ mod gradle_properties;
 mod history;
 mod init;
 mod json_value;
+mod lakefile;
 mod lockfile;
 mod note;
 mod paths;
