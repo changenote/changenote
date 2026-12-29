@@ -25,7 +25,13 @@ uv run --locked --no-sync zensical build --clean
 
 To preview the site, run `uv run --locked --no-sync zensical serve`.
 Stop the preview before a clean build; both commands use the same cache.
+
 Set the repository's GitHub Pages source to GitHub Actions before deployment.
+The **Documentation** workflow uploads the site in **Build documentation**.
+If **Deploy documentation** fails on the latest commit:
+
+- Select **Re-run failed jobs** to reuse the uploaded site.
+- If the artifact has expired, select **Re-run all jobs** to rebuild the site with a new artifact name.
 
 ## Rust checks
 
