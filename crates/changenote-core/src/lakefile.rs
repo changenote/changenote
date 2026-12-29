@@ -113,6 +113,7 @@ fn conditional_package(prefix: &[Token<'_>]) -> bool {
         match token.text {
             "then" | "else" | "do" => return true,
             "[" if top.next_if(|t| t.text == "@").is_some() => (),
+            text if text.starts_with("/--") => (),
             "in" => {
                 while let Some(t) =
                     top.next_if(|t| !matches!(t.text, "then" | "else" | "do" | "in"))
@@ -144,9 +145,10 @@ impl Token<'_> {
     fn starts_command(&self) -> bool {
         self.column == 0
             && !self.is_version()
-            && self
-                .text
-                .starts_with(|c: char| c.is_alphabetic() || matches!(c, '@' | '#'))
+            && (self.text.starts_with("/-")
+                || self
+                    .text
+                    .starts_with(|c: char| c.is_alphabetic() || matches!(c, '@' | '#')))
     }
 }
 
@@ -167,6 +169,8 @@ fn tokenize(source: &str) -> Result<Vec<Token<'_>>> {
                 trivia = true;
             }
             '/' if take(&mut chars, '-') => {
+                // Lean uses the start of a documentation comment for command indentation.
+                trivia = !chars.as_str().starts_with(['-', '!']);
                 let mut level = 1;
                 while level > 0 {
                     match chars.next().context("unterminated block comment")? {
@@ -175,7 +179,6 @@ fn tokenize(source: &str) -> Result<Vec<Token<'_>>> {
                         _ => (),
                     }
                 }
-                trivia = true;
             }
             'r' if chars.as_str().trim_start_matches('#').starts_with('"') => {
                 let (hashes, body) = chars.as_str().split_once('"').unwrap();
@@ -184,23 +187,32 @@ fn tokenize(source: &str) -> Result<Vec<Token<'_>>> {
                     .context("unterminated raw string")?;
                 chars = rest.chars();
             }
-            '"' | '\'' => quoted(&mut chars, c, false, &mut closing)?,
+            '`' => chars = after_name(chars.as_str())?,
+            '\'' if take(&mut chars, '\'') => (),
+            '\'' => character(&mut chars)?,
+            '"' => string(&mut chars, false, &mut closing)?,
             '(' => closing.push(')'),
             '[' => closing.push(']'),
             '{' => closing.push('}'),
             '⟨' => closing.push('⟩'),
             '}' if closing.last() == Some(&'"') => {
                 closing.pop();
-                quoted(&mut chars, '"', true, &mut closing)?;
+                string(&mut chars, true, &mut closing)?;
             }
-            ')' | ']' | '}' | '⟩' => ensure!(closing.pop() == Some(c), "unexpected '{c}'"),
+            ')' | ']' | '}' | '⟩' => {
+                ensure!(closing.pop() == Some(c), "unexpected '{c}'");
+                if c == ']' {
+                    // In xs[i]'proof the apostrophe is part of the indexing operator.
+                    take(&mut chars, '\'');
+                }
+            }
             ':' => {
                 take(&mut chars, '=');
             }
             c if c.is_alphanumeric() || matches!(c, '_' | '«') => {
                 chars = after_name(&source[start..])?;
                 if take(&mut chars, '!') && take(&mut chars, '"') {
-                    quoted(&mut chars, '"', true, &mut closing)?;
+                    string(&mut chars, true, &mut closing)?;
                 }
             }
             _ => (),
@@ -246,12 +258,24 @@ fn take(chars: &mut Chars<'_>, c: char) -> bool {
     }
 }
 
-fn quoted(
-    chars: &mut Chars<'_>,
-    end: char,
-    interpolated: bool,
-    closing: &mut Vec<char>,
-) -> Result<()> {
+fn character(chars: &mut Chars<'_>) -> Result<()> {
+    if chars.next().context("missing character")? == '\\' {
+        let digits = match chars.next() {
+            Some('x') => 2,
+            Some('u') => 4,
+            Some('\\' | '"' | '\'' | 'r' | 'n' | 't') => 0,
+            _ => bail!("invalid character escape"),
+        };
+        ensure!(
+            (0..digits).all(|_| chars.next().is_some_and(|c| c.is_ascii_hexdigit())),
+            "invalid character escape"
+        );
+    }
+    ensure!(take(chars, '\''), "invalid character literal");
+    Ok(())
+}
+
+fn string(chars: &mut Chars<'_>, interpolated: bool, closing: &mut Vec<char>) -> Result<()> {
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
@@ -262,11 +286,11 @@ fn quoted(
                 closing.push('"');
                 return Ok(());
             }
-            _ if c == end => return Ok(()),
+            '"' => return Ok(()),
             _ => (),
         }
     }
-    bail!("unterminated string or character literal")
+    bail!("unterminated string literal")
 }
 
 #[cfg(test)]
@@ -284,6 +308,8 @@ def raw := r##"
 package inString where version := v!"0.0.2"
 "##
 def quoted := '\"'
+def characters := ['x', '\'', '\x2f', '\u03bb', '測']
+def key := `package
 def sample := s!"{if true then "hello" else "bye"}
 package example where version := v!\"0.0.3\""
 require other from git "https://example.org/other" @ "1.2.3"
@@ -297,6 +323,7 @@ package «測試-pkg» where
     v!"1.2.3" -- keep
   keywords := #["1.2.3"]
 
+/-- Ignore this unrelated version. -/
 def other := { version := v!"0.0.6" }
 "###;
         let span = version_span(source).unwrap();
@@ -308,6 +335,7 @@ def other := { version := v!"0.0.6" }
     fn handles_lake_package_layouts() {
         for source in [
             "open Lake DSL in\npackage pkg where version := v!\"1.2.3\"",
+            "package pkg where\n  description := toString `where\n  homepage := xs[0]'h\n  version := v!\"1.2.3\"",
             "meta if false then\n  #check Nat\nopen Lean in\npackage pkg where\n  version := v!\"1.2.3\"",
             "meta if false then do\n#check Nat\nelse #check Int\npackage pkg where version := v!\"1.2.3\"",
             r#"package "a-b" where version := v!"1.2.3""#,
@@ -337,6 +365,8 @@ def other := { version := v!"0.0.6" }
             "package pkg { version := v!\"1.2.3\"; version := v!\"1.2.4\" }",
             "package a where version := v!\"1.2.3\"\npackage b",
             "meta if true then\npackage dev where version := v!\"1.2.3\"",
+            "meta if false then\n/-- Package. -/\npackage dev where version := v!\"1.2.3\"",
+            "package pkg where\n  version := v!\"1.2.3\"\n  description := 'abc'",
             "meta if false then do\npackage dev where version := v!\"1.2.3\"",
             "meta if false then do\nmeta if true then #check Nat else #check Int\npackage dev where version := v!\"1.2.3\"",
             "meta if false then\nopen Lean in\npackage dev where version := v!\"1.2.3\"",

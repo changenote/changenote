@@ -372,6 +372,18 @@ fn rejects_invalid_or_indirect_manifest_versions_without_writes() {
             "lakefile.lean",
             "package pkg where\n  version := v!\"1.2.3\"\n  description := \"pkg\"\n    version := v!\"2.0.0\"",
         ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3\"\n  description := toString `where\n  version := v!\"2.0.0\"",
+        ),
+        (
+            "lakefile.lean",
+            "package pkg where\n  version := v!\"1.2.3\"\n  description := xs[0]'h\n  version := v!\"2.0.0\"\n  homepage := xs[0]'h",
+        ),
+        (
+            "lakefile.lean",
+            "meta if false then do\n/-- Helper. -/ def helper := 1\npackage pkg where\n  version := v!\"1.2.3\"",
+        ),
         ("lakefile.toml", "name = 'pkg'\n"),
         ("lakefile.toml", "[package]\nversion = '1.2.3'\n"),
         ("lakefile.toml", "[[require]]\nversion = '1.2.3'\n"),
@@ -597,7 +609,20 @@ package "my-pkg" where
     );
     check_lake_version(
         "lakefile.lean",
-        "import Lake\nopen Lake DSL\nmeta if false then\n  #check Nat\nopen Lean in\npackage pkg where\n  version := v!\"1.2.3\"\n",
+        r#"import Lake
+open Lake DSL
+
+def xs := ["x"]
+theorem h : 0 < xs.length := by decide
+
+meta if false then
+  #check Nat
+open Lean in
+package pkg where
+  description := toString `where
+  homepage := xs[0]'h
+  version := v!"1.2.3"
+"#,
     );
 }
 
