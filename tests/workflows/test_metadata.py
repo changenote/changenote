@@ -119,11 +119,15 @@ class Metadata(unittest.TestCase):
                 self.assertEqual(step["with"]["base-branch"], "main")
                 self.assertEqual(step["with"]["cli-path"], "${{ github.workspace }}/target/release/changenote")
                 expected_inputs = {"base-branch", "cli-path"}
-                if uses == ACTION_PUBLISH:
+                if uses == ACTION_MANAGE_PR:
+                    expected_inputs.add("github-token")
+                    self.assertEqual(step["with"].get("github-token"), "${{ secrets.PAT_TOKEN }}")
+                elif uses == ACTION_PUBLISH:
                     expected_inputs.add("expected-release-commit")
                 self.assertEqual(set(step["with"]), expected_inputs)
         self.assertEqual(references, [ACTION_MANAGE_PR, ACTION_INSPECT, ACTION_PUBLISH])
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertEqual(workflow.count("secrets.PAT_TOKEN"), 1)
         self.assertNotIn("scripts/action/", workflow)
         self.assertNotIn("uses: $/", workflow)
         self.assertNotIn("changenote/action/release@", workflow)
@@ -273,10 +277,7 @@ class Metadata(unittest.TestCase):
             "group": "changenote-publication-main", "cancel-in-progress": "false",
         })
         self.assertEqual(workflow["permissions"], {"contents": "read"})
-        self.assertEqual(
-            workflow["jobs"]["release"]["permissions"],
-            {"contents": "write", "pull-requests": "write"},
-        )
+        self.assertNotIn("permissions", workflow["jobs"]["release"])
         self.assertEqual(workflow["jobs"]["publish"]["permissions"], {"contents": "write"})
         # PR-management failure must not cancel independent publication.
         self.assertEqual(workflow["jobs"]["publish"]["needs"], "route")

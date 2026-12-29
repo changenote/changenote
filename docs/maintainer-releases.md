@@ -17,6 +17,10 @@ Pin external Actions to reviewed full commit SHAs. Select the CLI version separa
 Do not use an unpinned branch or reuse the old repository SHA with the new Action path.
 See the [migration procedure](https://github.com/changenote/action/blob/main/docs/migration.md).
 
+Store a fine-grained personal access token in the `PAT_TOKEN` repository secret.
+Grant it **Read and write** access to **Contents** and **Pull requests** for this repository only.
+Pass it only to `changenote/action/manage-pr` as `github-token` so CI can start without manual approval when the Action opens or updates a Release PR.
+
 ### Routing and verification
 
 Keep PR updates and publication in separate concurrency groups so an ordinary push cannot replace a pending publication.
