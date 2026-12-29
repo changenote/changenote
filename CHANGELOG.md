@@ -1,3 +1,13 @@
+## 0.20.0
+
+### Minor Changes
+
+- Sources: [b8f6e31952c4](https://github.com/changenote/changenote/commit/b8f6e31952c46e9e587441ea0d21036f9ffe112f)
+  
+  Use a literal package version such as `version := v!"1.2.3"` in `lakefile.lean` as the release version source or an additional output. Changenote does not run Lean or Lake. Updates to `lakefile.toml` now keep the original line endings.
+  
+  If you stored a plain-text version in a file named `lakefile.lean`, rename it to `VERSION` and update the path in your configuration.
+
 ## 0.19.0
 
 ### Minor Changes
